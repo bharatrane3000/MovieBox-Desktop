@@ -53,6 +53,19 @@ cp "$JNI_DIR/target/aarch64-linux-android/release/libmoviebox_android.so" "$JNIL
 cp "$JNI_DIR/target/armv7-linux-androideabi/release/libmoviebox_android.so" "$JNILIBS_DIR/armeabi-v7a/libmoviebox_android.so"
 cp "$JNI_DIR/target/x86_64-linux-android/release/libmoviebox_android.so" "$JNILIBS_DIR/x86_64/libmoviebox_android.so"
 
+if [ -z "${MOVIEBOX_KEYSTORE:-}" ] && [ ! -f "$ANDROID_DIR/release.jks" ]; then
+  echo "Generating Android TV release signing keystore..."
+  keytool -genkeypair -noprompt -v \
+    -keystore "$ANDROID_DIR/release.jks" \
+    -storepass moviebox \
+    -keypass moviebox \
+    -alias moviebox \
+    -keyalg RSA \
+    -keysize 2048 \
+    -validity 10000 \
+    -dname "CN=MovieBox TV,O=MovieBox,C=IN"
+fi
+
 cd "$ANDROID_DIR"
 GRADLE_BIN="${GRADLE_BIN:-gradle}"
 "$GRADLE_BIN" :app:assembleRelease --no-daemon

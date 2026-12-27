@@ -71,6 +71,21 @@ try {
     Pop-Location
 }
 
+$ReleaseKeystore = Join-Path $AndroidDir "release.jks"
+if (-not $env:MOVIEBOX_KEYSTORE -and -not (Test-Path $ReleaseKeystore)) {
+    Write-Output "Generating Android TV release signing keystore..."
+    keytool -genkeypair -noprompt -v `
+        -keystore $ReleaseKeystore `
+        -storepass moviebox `
+        -keypass moviebox `
+        -alias moviebox `
+        -keyalg RSA `
+        -keysize 2048 `
+        -validity 10000 `
+        -dname "CN=MovieBox TV,O=MovieBox,C=IN"
+    if ($LASTEXITCODE -ne 0) { throw "keytool keystore generation failed" }
+}
+
 Push-Location $AndroidDir
 try {
     Write-Output "Building Android TV APK with Gradle..."
