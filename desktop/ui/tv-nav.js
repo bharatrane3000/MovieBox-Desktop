@@ -18,23 +18,36 @@
 
   function detectTvMode() {
     try {
-      if (window.MovieBoxAndroid && typeof window.MovieBoxAndroid.isTv === 'function' && window.MovieBoxAndroid.isTv()) {
-        return true;
+      if (window.MovieBoxAndroid && typeof window.MovieBoxAndroid.isTv === 'function') {
+        return Boolean(window.MovieBoxAndroid.isTv());
       }
-      if (window.MovieBoxAndroid) return true;
     } catch {}
     if (location.search.includes('tv=1')) return true;
     const ua = navigator.userAgent || '';
     return /Android.*TV|AFT|BRAVIA|MIBOX|SHIELD|GoogleTV|SMART-TV|SmartTV/i.test(ua);
   }
 
+  function detectMobileMode() {
+    if (detectTvMode()) return false;
+    try {
+      if (window.MovieBoxAndroid && typeof window.MovieBoxAndroid.isTv === 'function' && !window.MovieBoxAndroid.isTv()) {
+        return true;
+      }
+    } catch {}
+    return window.innerWidth <= 860 || /Android.*Mobile|iPhone|iPod/i.test(navigator.userAgent || '');
+  }
+
   function enableTvMode(force = false) {
-    if (force || detectTvMode()) {
+    const tv = force || detectTvMode();
+    if (tv) {
+      document.body.classList.remove('mobile-mode');
       document.body.classList.add('tv-mode');
       const hint = document.querySelector('.shortcut-hint');
       if (hint) {
         hint.innerHTML = 'Remote: <kbd>D-Pad</kbd> Move · <kbd>OK</kbd> Select · <kbd>Back</kbd> Return';
       }
+    } else if (detectMobileMode()) {
+      document.body.classList.add('mobile-mode');
     }
   }
 
@@ -164,6 +177,12 @@
   }
 
   window.movieboxHandleBack = function () {
+    const sidebar = document.getElementById('appSidebar');
+    if (sidebar && sidebar.classList.contains('open')) {
+      sidebar.classList.remove('open');
+      document.getElementById('drawerBackdrop')?.classList.add('hidden');
+      return true;
+    }
     const suggest = document.getElementById('suggestionsBox');
     if (suggest && !suggest.classList.contains('hidden')) {
       suggest.classList.add('hidden');

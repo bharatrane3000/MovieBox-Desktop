@@ -9,7 +9,8 @@
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar">
+    <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+    <aside class="sidebar" id="appSidebar">
       <div class="brand">
         <img src="/icon.png" alt="MovieBox" class="brand-logo" />
         <div class="brand-text">
@@ -77,6 +78,7 @@
 
     <div class="main-area">
       <header class="topbar">
+        <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open menu">☰</button>
         <div class="search-wrap">
           <span class="search-glyph">⌕</span>
           <input
@@ -388,6 +390,24 @@
           </div>
         </section>
       </main>
+
+      <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Quick navigation">
+        <button class="mobile-nav-btn active" data-view="discover">
+          <span>◈</span><span>Home</span>
+        </button>
+        <button class="mobile-nav-btn" data-view="anime">
+          <span>⛩</span><span>Anime</span>
+        </button>
+        <button class="mobile-nav-btn" data-view="fullmovies">
+          <span>🎞</span><span>Movies</span>
+        </button>
+        <button class="mobile-nav-btn" data-action="hdplay4u">
+          <span>🌐</span><span>HDPlay4u</span>
+        </button>
+        <button class="mobile-nav-btn" data-view="tv">
+          <span>▣</span><span>Live TV</span>
+        </button>
+      </nav>
     </div>
   </div>
 

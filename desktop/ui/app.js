@@ -94,9 +94,15 @@ async function api(path, options = {}) {
   return data;
 }
 
+function closeMobileDrawer() {
+  $('appSidebar')?.classList.remove('open');
+  $('drawerBackdrop')?.classList.add('hidden');
+}
+
 function switchView(view) {
   state.view = view;
-  document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  closeMobileDrawer();
+  document.querySelectorAll('.nav-item, .mobile-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
   if (view === 'anime' && state.animeItems.length === 0 && state.animeSections.length === 0) loadAnime(false);
   if (view === 'fullmovies' && state.fmItems.length === 0) loadFullMovies(false);
@@ -1508,8 +1514,9 @@ async function openSiteInApp(siteKey, query = '') {
 }
 
 function setupEvents() {
-  document.querySelectorAll('.nav-item').forEach((btn) => {
+  document.querySelectorAll('.nav-item, .mobile-nav-btn').forEach((btn) => {
     btn.onclick = () => {
+      closeMobileDrawer();
       if (btn.dataset.action && IN_APP_SITES[btn.dataset.action]) {
         openSiteInApp(btn.dataset.action, '');
       } else if (btn.dataset.view) {
@@ -1517,6 +1524,12 @@ function setupEvents() {
       }
     };
   });
+
+  $('mobileMenuBtn')?.addEventListener('click', () => {
+    $('appSidebar')?.classList.toggle('open');
+    $('drawerBackdrop')?.classList.toggle('hidden');
+  });
+  $('drawerBackdrop')?.addEventListener('click', closeMobileDrawer);
 
   if ($('openHdPlayBtn')) {
     $('openHdPlayBtn').onclick = () => openSiteInApp('hdplay4u', $('globalSearchInput')?.value || '');

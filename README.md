@@ -21,10 +21,10 @@ MovieBox Desktop combines the [MovieBox-Tui](https://github.com/mesamirh/MovieBo
 
 ## Download & Run (Android TV & Windows)
 
-### Android TV (`.apk`)
-1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MovieBox-AndroidTV.apk`** (or use the **Downloader** app / USB / Send Files to TV on your Android TV or Google TV).
-2. Install **`MovieBox-AndroidTV.apk`** and launch **MovieBox TV** from the Android TV Home Screen Apps row.
-3. Navigate everything using your **TV Remote (D-Pad + OK + Back)** — includes built-in **ExoPlayer** with multi-audio & subtitle switching, plus **D-Pad Virtual Cursor + AdBlock** for HDPlay4u & HelloAnime.
+### Android Phone & Android TV (`.apk`)
+1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MovieBox-Android.apk`** on your Android Phone, Tablet, Android TV, or Google TV.
+2. Install **`MovieBox-Android.apk`** and open **MovieBox** (responsive touch + bottom navigation bar on phones, 10-foot D-Pad TV remote mode on Android TV).
+3. Built-in **ExoPlayer** supports double-tap / `-10s` / `+10s` seek, screen rotation, audio track switching (Hindi/Tamil/Telugu/English), subtitles, plus Ad-Blocked **HDPlay4u** & **HelloAnime** with touch or TV remote cursor.
 
 ### Windows (`MovieBox.exe`)
 1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MovieBox-Desktop-win-x64.zip`**.

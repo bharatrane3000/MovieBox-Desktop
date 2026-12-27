@@ -1,18 +1,23 @@
 package com.moviebox.tv
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.SeekBar
@@ -20,6 +25,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -91,6 +97,7 @@ class PlayerActivity : AppCompatActivity() {
     private var osdVisible = true
     private var subtitlesEnabled = true
     private var resizeModeIdx = 0
+    private var portraitMode = false
     private var tickCount = 0
     private var appliedInitialSeek = false
 
@@ -157,15 +164,46 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun buildUi() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
         }
 
+        val gestureDetector = GestureDetector(
+            this,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent): Boolean = true
+
+                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    if (osdVisible) {
+                        setOsdVisible(false)
+                    } else {
+                        showOsdTemporarily()
+                    }
+                    return true
+                }
+
+                override fun onDoubleTap(e: MotionEvent): Boolean {
+                    val w = playerView.width.coerceAtLeast(1)
+                    when {
+                        e.x < w * 0.42f -> seekRelative(-10_000L)
+                        e.x > w * 0.58f -> seekRelative(10_000L)
+                        else -> togglePlayPause()
+                    }
+                    return true
+                }
+            }
+        )
+
         playerView = PlayerView(this).apply {
             useController = false
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
             setBackgroundColor(Color.BLACK)
+            setOnTouchListener { _, ev ->
+                gestureDetector.onTouchEvent(ev)
+                true
+            }
         }
         root.addView(
             playerView,
@@ -276,21 +314,38 @@ class PlayerActivity : AppCompatActivity() {
         btnAudio = makeBtn("🔊 Audio") { pickAudioTrack() }
         btnSubtitles = makeBtn("💬 Subtitles") { pickSubtitleTrack() }
         btnResize = makeBtn("⛶ Fit") { cycleResizeMode() }
-        btnExternal = makeBtn("External App") { openInExternalApp() }
+        val btnRotate = makeBtn("⟳ Rotate") { toggleRotation() }
+        btnExternal = makeBtn("External") { openInExternalApp() }
         btnClose = makeBtn("✕ Back") { finish() }
 
-        val buttons = listOf(btnPlayPause, btnRew, btnFwd, btnAudio, btnSubtitles, btnResize, btnExternal, btnClose)
+        val buttons = listOf(btnPlayPause, btnRew, btnFwd, btnAudio, btnSubtitles, btnResize, btnRotate, btnExternal, btnClose)
         buttons.forEachIndexed { idx, b ->
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                if (idx > 0) marginStart = 14
+                if (idx > 0) marginStart = 12
             }
             btnBar.addView(b, lp)
         }
 
-        osdRoot.addView(btnBar)
+        val btnScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(
+                btnBar,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        osdRoot.addView(btnScroll)
+        ViewCompat.setOnApplyWindowInsetsListener(osdRoot) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(42 + bars.left, 24, 42 + bars.right, 28 + bars.bottom)
+            insets
+        }
         root.addView(
             osdRoot,
             FrameLayout.LayoutParams(
@@ -510,6 +565,16 @@ class PlayerActivity : AppCompatActivity() {
         playerView.resizeMode = mode
         btnResize.text = "⛶ $label"
         flashOverlay("Aspect: $label")
+    }
+
+    private fun toggleRotation() {
+        portraitMode = !portraitMode
+        requestedOrientation = if (portraitMode) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        showOsdTemporarily()
     }
 
     private fun openInExternalApp() {

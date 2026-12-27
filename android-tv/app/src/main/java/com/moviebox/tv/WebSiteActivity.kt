@@ -18,10 +18,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -134,7 +136,6 @@ class WebSiteActivity : AppCompatActivity() {
         val siteLabel = intent.getStringExtra(EXTRA_TITLE) ?: "Web Viewer"
         val parsed = Uri.parse(targetUrl)
         homeUrl = "https://${parsed.host ?: "hdplay4u.net"}/"
-        cursorMode = NativeServer.detectIsTv(applicationContext)
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#090C12"))
@@ -143,12 +144,21 @@ class WebSiteActivity : AppCompatActivity() {
         val mainCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        ViewCompat.setOnApplyWindowInsetsListener(mainCol) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
+        val isTvDevice = NativeServer.detectIsTv(applicationContext)
+        cursorMode = isTvDevice
 
         toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#0F1420"))
-            setPadding(16, 10, 16, 10)
+            setPadding(14, 8, 14, 8)
         }
 
         fun mkBtn(label: String, accent: Boolean = false, onClick: () -> Unit): Button {
@@ -158,7 +168,7 @@ class WebSiteActivity : AppCompatActivity() {
                 isAllCaps = false
                 setTextColor(Color.WHITE)
                 setBackgroundResource(R.drawable.focus_pill_bg)
-                setPadding(20, 8, 20, 8)
+                setPadding(18, 8, 18, 8)
                 isFocusable = true
                 if (accent) {
                     setTextColor(Color.parseColor("#FFE4E6"))
@@ -183,35 +193,52 @@ class WebSiteActivity : AppCompatActivity() {
             cursorView.invalidate()
             btnCursorMode.text = if (cursorMode) "🖱 Cursor" else "↕ Scroll"
         }
+        if (!isTvDevice) {
+            btnCursorMode.visibility = View.GONE
+        }
 
         titleLabel = TextView(this).apply {
             text = siteLabel
-            textSize = 14f
+            textSize = 13.5f
             setTextColor(Color.parseColor("#BAC4D6"))
-            setPadding(18, 0, 12, 0)
+            setPadding(14, 0, 10, 0)
             maxLines = 1
         }
         adBlockLabel = TextView(this).apply {
             text = "🛡 AdBlock On (0 blocked)"
-            textSize = 12.5f
+            textSize = 12f
             setTextColor(Color.parseColor("#4ADE80"))
-            setPadding(12, 0, 8, 0)
+            setPadding(10, 0, 4, 0)
         }
 
+        val btnGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val buttons = listOf(btnBackApp, btnBackPage, btnHome, btnReload, btnCursorMode)
         buttons.forEachIndexed { idx, b ->
-            toolbar.addView(
+            btnGroup.addView(
                 b,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (idx > 0) marginStart = 10
+                    if (idx > 0) marginStart = 8
                 }
             )
         }
-        toolbar.addView(titleLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        toolbar.addView(adBlockLabel)
+        val btnScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(btnGroup)
+        }
+        if (isTvDevice) {
+            toolbar.addView(btnScroller)
+            toolbar.addView(titleLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            toolbar.addView(adBlockLabel)
+        } else {
+            toolbar.addView(btnScroller, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            toolbar.addView(adBlockLabel)
+        }
 
         val webContainer = FrameLayout(this)
 
@@ -225,6 +252,9 @@ class WebSiteActivity : AppCompatActivity() {
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 mediaPlaybackRequiresUserGesture = false
+                setSupportZoom(!isTvDevice)
+                builtInZoomControls = !isTvDevice
+                displayZoomControls = false
                 setSupportMultipleWindows(false)
                 javaScriptCanOpenWindowsAutomatically = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
