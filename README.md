@@ -19,8 +19,14 @@ MovieBox Desktop combines the [MovieBox-Tui](https://github.com/mesamirh/MovieBo
 - **Custom Stream Links & Live TV (IPTV):** Play, save, edit, and download direct `.m3u8` / `.mp4` / `.mkv` stream URLs and M3U IPTV playlists.
 - **Library & Resumable Downloads:** Track Continue Watching, Watch History, Favorites, and pause/resume parallel chunked downloads.
 
-## Download & Run (Windows)
+## Download & Run (Android TV & Windows)
 
+### Android TV (`.apk`)
+1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MovieBox-AndroidTV.apk`** (or use the **Downloader** app / USB / Send Files to TV on your Android TV or Google TV).
+2. Install **`MovieBox-AndroidTV.apk`** and launch **MovieBox TV** from the Android TV Home Screen Apps row.
+3. Navigate everything using your **TV Remote (D-Pad + OK + Back)** — includes built-in **ExoPlayer** with multi-audio & subtitle switching, plus **D-Pad Virtual Cursor + AdBlock** for HDPlay4u & HelloAnime.
+
+### Windows (`MovieBox.exe`)
 1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MovieBox-Desktop-win-x64.zip`**.
 2. Extract the ZIP folder anywhere on Windows 10 or Windows 11.
 3. Double-click **`MovieBox.exe`** to start immediately.

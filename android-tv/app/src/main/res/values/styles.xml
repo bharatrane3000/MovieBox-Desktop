@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.MovieBoxTV" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#090C12</item>
+        <item name="android:colorPrimary">#F43F5E</item>
+        <item name="android:colorAccent">#F43F5E</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <style name="Theme.MovieBoxTV.Fullscreen" parent="Theme.MovieBoxTV">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+</resources>

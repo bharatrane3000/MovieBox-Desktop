@@ -178,6 +178,13 @@ pub fn spawn_sidecar(
             format!("proxy sidecar returned unexpected output: {line:?}")
         })?;
 
+    Ok((
+        format_proxy_url(port, &token, target_url),
+        child,
+    ))
+}
+
+fn format_proxy_url(port: u16, token: &str, target_url: &str) -> String {
     let proxy_path = if let Some(rest) = target_url.strip_prefix("https://") {
         format!("/https/{rest}")
     } else if let Some(rest) = target_url.strip_prefix("http://") {
@@ -185,11 +192,71 @@ pub fn spawn_sidecar(
     } else {
         format!("/https/{target_url}")
     };
+    format!("http://127.0.0.1:{port}/{token}{proxy_path}")
+}
 
-    Ok((
-        format!("http://127.0.0.1:{port}/{token}{proxy_path}"),
-        child,
-    ))
+fn build_proxy_client() -> reqwest::Client {
+    crate::net::build_http_client(|| {
+        crate::net::http_client_builder_base()
+            .http1_only()
+            .pool_max_idle_per_host(16)
+            .connect_timeout(Duration::from_secs(15))
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.previous().len() >= 10 {
+                    attempt.error("too many redirects")
+                } else if (attempt.url().scheme() == "http"
+                    && attempt
+                        .previous()
+                        .last()
+                        .is_some_and(|u| u.scheme() == "https"))
+                    || !is_safe_proxy_url(attempt.url().as_str())
+                {
+                    attempt.stop()
+                } else {
+                    attempt.follow()
+                }
+            }))
+    })
+}
+
+/// Starts a local in-process streaming proxy task and returns its loopback URL.
+pub async fn start_embedded_proxy(
+    target_url: &str,
+    headers: &[(String, String)],
+    subtitle_url: Option<&str>,
+    max_height: Option<u64>,
+) -> Result<String, String> {
+    if !target_url.contains("://") {
+        return Err("Embedded proxy requires a valid target URL".to_string());
+    }
+    let token = {
+        use rand::RngExt;
+        format!("{:032x}", rand::rng().random::<u128>())
+    };
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(|e| format!("Failed to bind embedded proxy: {e}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|e| format!("Failed to read embedded proxy port: {e}"))?
+        .port();
+    let local_url = format_proxy_url(port, &token, target_url);
+    let owned_target = target_url.to_string();
+    let owned_headers = headers.to_vec();
+    let owned_sub = subtitle_url.map(str::to_string);
+    tokio::spawn(async move {
+        serve_proxy_loop(
+            listener,
+            token,
+            owned_target,
+            owned_headers,
+            owned_sub,
+            max_height,
+            false,
+        )
+        .await;
+    });
+    Ok(local_url)
 }
 
 pub async fn run_sidecar(
@@ -230,28 +297,6 @@ pub async fn run_sidecar(
         return;
     }
 
-    let client = crate::net::build_http_client(|| {
-        crate::net::http_client_builder_base()
-            .http1_only()
-            .pool_max_idle_per_host(16)
-            .connect_timeout(Duration::from_secs(15))
-            .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                if attempt.previous().len() >= 10 {
-                    attempt.error("too many redirects")
-                } else if (attempt.url().scheme() == "http"
-                    && attempt
-                        .previous()
-                        .last()
-                        .is_some_and(|u| u.scheme() == "https"))
-                    || !is_safe_proxy_url(attempt.url().as_str())
-                {
-                    attempt.stop()
-                } else {
-                    attempt.follow()
-                }
-            }))
-    });
-
     let listener = match TcpListener::bind("127.0.0.1:0").await {
         Ok(l) => l,
         Err(_) => return,
@@ -266,12 +311,31 @@ pub async fn run_sidecar(
     use std::io::Write;
     let _ = std::io::stdout().flush();
 
+    serve_proxy_loop(listener, token, target_url, headers, subtitle_url, max_height, true).await;
+}
+
+async fn serve_proxy_loop(
+    listener: TcpListener,
+    token: String,
+    target_url: String,
+    headers: Vec<(String, String)>,
+    subtitle_url: Option<String>,
+    max_height: Option<u64>,
+    exit_process_on_idle: bool,
+) {
+    let port = match listener.local_addr() {
+        Ok(addr) => addr.port(),
+        Err(_) => return,
+    };
+    let client = build_proxy_client();
     let active_connections = Arc::new(AtomicUsize::new(0));
     let last_activity = Arc::new(Mutex::new(Instant::now()));
+    let shutdown = Arc::new(tokio::sync::Notify::new());
 
     let watchdog_conns = Arc::clone(&active_connections);
     let watchdog_activity = Arc::clone(&last_activity);
-    tokio::spawn(async move {
+    let watchdog_shutdown = Arc::clone(&shutdown);
+    let watchdog = tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(15)).await;
             let conns = watchdog_conns.load(Ordering::Relaxed);
@@ -280,14 +344,18 @@ pub async fn run_sidecar(
                 Err(poisoned) => poisoned.into_inner().elapsed(),
             };
             if conns == 0 && elapsed > Duration::from_secs(WATCHDOG_IDLE_SECS) {
-                std::process::exit(0);
+                if exit_process_on_idle {
+                    std::process::exit(0);
+                }
+                watchdog_shutdown.notify_waiters();
+                break;
             }
         }
     });
 
     let ctx = ProxyContext {
         proxy_port: port,
-        token: token.clone(),
+        token,
         client,
         auth_headers: Arc::new(headers),
         target_host: extract_host_authority(&target_url),
@@ -306,7 +374,11 @@ pub async fn run_sidecar(
         });
     }
     loop {
-        let (stream, _) = match listener.accept().await {
+        let accept_res = tokio::select! {
+            _ = shutdown.notified() => break,
+            res = listener.accept() => res,
+        };
+        let (stream, _) = match accept_res {
             Ok(conn) => {
                 let _ = conn.0.set_nodelay(true);
                 conn
@@ -336,6 +408,7 @@ pub async fn run_sidecar(
             let _ = handle_connection(stream, &conn_ctx).await;
         });
     }
+    watchdog.abort();
 }
 
 pub(crate) fn is_safe_proxy_url(raw_url: &str) -> bool {

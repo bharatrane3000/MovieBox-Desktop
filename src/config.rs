@@ -56,6 +56,26 @@ impl Default for Config {
 
 pub const APP_NAME: &str = "moviebox-tui";
 
+#[derive(Debug, Clone)]
+pub struct AndroidPaths {
+    pub config_dir: PathBuf,
+    pub data_dir: PathBuf,
+    pub cache_dir: PathBuf,
+    pub download_dir: PathBuf,
+    pub is_tv: bool,
+}
+
+static ANDROID_PATHS: std::sync::OnceLock<AndroidPaths> = std::sync::OnceLock::new();
+
+/// Initializes Android storage directories once before the embedded server starts.
+pub fn init_android_paths(paths: AndroidPaths) {
+    let _ = ANDROID_PATHS.set(paths);
+}
+
+pub fn android_paths() -> Option<&'static AndroidPaths> {
+    ANDROID_PATHS.get()
+}
+
 static TEST_SANDBOX_DIR: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| {
     let is_test_binary = cfg!(test)
         || std::env::var_os("NEXTEST").is_some()
@@ -88,6 +108,9 @@ pub fn config_dir() -> Option<PathBuf> {
     if let Some(sandbox) = TEST_SANDBOX_DIR.as_ref() {
         return Some(sandbox.join("config").join(APP_NAME));
     }
+    if let Some(android) = android_paths() {
+        return Some(android.config_dir.clone());
+    }
     if let Ok(dir) = std::env::var("MOVIEBOX_CONFIG_DIR") {
         return Some(PathBuf::from(dir));
     }
@@ -116,6 +139,9 @@ pub fn config_dir() -> Option<PathBuf> {
 pub fn data_dir() -> Option<PathBuf> {
     if let Some(sandbox) = TEST_SANDBOX_DIR.as_ref() {
         return Some(sandbox.join("data").join(APP_NAME));
+    }
+    if let Some(android) = android_paths() {
+        return Some(android.data_dir.clone());
     }
     if let Ok(dir) = std::env::var("MOVIEBOX_DATA_DIR") {
         return Some(PathBuf::from(dir));
@@ -146,6 +172,9 @@ pub fn cache_dir() -> PathBuf {
     if let Some(sandbox) = TEST_SANDBOX_DIR.as_ref() {
         return sandbox.join("cache").join(APP_NAME);
     }
+    if let Some(android) = android_paths() {
+        return android.cache_dir.clone();
+    }
     if let Ok(dir) = std::env::var("MOVIEBOX_CACHE_DIR") {
         return PathBuf::from(dir);
     }
@@ -171,6 +200,9 @@ pub fn cache_dir() -> PathBuf {
 pub fn logs_dir() -> PathBuf {
     if let Some(sandbox) = TEST_SANDBOX_DIR.as_ref() {
         return sandbox.join("data").join(APP_NAME).join("logs");
+    }
+    if let Some(android) = android_paths() {
+        return android.data_dir.join("logs");
     }
     if let Ok(dir) = std::env::var("MOVIEBOX_DATA_DIR") {
         return PathBuf::from(dir).join("logs");

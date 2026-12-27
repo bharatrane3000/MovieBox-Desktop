@@ -698,6 +698,18 @@ pub fn resolve_download_dir(custom_dir: Option<&Path>) -> PathBuf {
         }
     }
 
+    if let Some(android) = crate::config::android_paths() {
+        let _ = std::fs::create_dir_all(&android.download_dir);
+        return ensure_moviebox_subdir(&android.download_dir);
+    }
+
+    if let Ok(env_dir) = std::env::var("MOVIEBOX_DOWNLOAD_DIR") {
+        let p = PathBuf::from(env_dir);
+        if std::fs::create_dir_all(&p).is_ok() {
+            return ensure_moviebox_subdir(&p);
+        }
+    }
+
     let base_dir = dirs::download_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))
         .unwrap_or_else(|| PathBuf::from("."));

@@ -1151,3 +1151,101 @@ button {
 
 .toast.ok { border-left-color: var(--green); }
 .toast.err { border-left-color: #ef4444; }
+
+/* TV Remote Focus & 10-Foot Android TV Mode */
+.media-card:focus,
+.cw-card:focus,
+.tv-card:focus,
+.stream-row:focus,
+.ep-btn:focus,
+.nav-item:focus,
+.pill:focus,
+.suggestion-item:focus,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: none;
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.92), 0 0 22px rgba(244, 63, 94, 0.72) !important;
+}
+
+.media-card:focus {
+  transform: translateY(-4px) scale(1.03);
+  z-index: 4;
+}
+
+.media-card:focus .card-hover-play {
+  opacity: 1;
+}
+
+.cw-card:focus,
+.tv-card:focus {
+  transform: scale(1.03);
+  z-index: 4;
+}
+
+body.tv-mode {
+  font-size: 16px;
+}
+
+body.tv-mode .app-shell {
+  grid-template-columns: 210px 1fr;
+}
+
+body.tv-mode .sidebar {
+  padding: 16px 12px;
+  overflow-y: auto;
+}
+
+body.tv-mode .nav-item {
+  padding: 10px 12px;
+  font-size: 14.5px;
+}
+
+body.tv-mode .topbar {
+  height: auto;
+  min-height: 64px;
+  padding: 10px 22px;
+  flex-wrap: wrap;
+}
+
+body.tv-mode .content-scroll {
+  padding: 22px 28px 48px;
+}
+
+body.tv-mode .poster-grid {
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 20px;
+}
+
+body.tv-mode .hero-banner {
+  min-height: 230px;
+  padding: 22px 26px;
+}
+
+body.tv-mode .hero-title {
+  font-size: 26px;
+}
+
+body.tv-mode .card-title {
+  font-size: 14.5px;
+}
+
+body.tv-mode .pill,
+body.tv-mode .btn-primary,
+body.tv-mode .btn-secondary,
+body.tv-mode .btn-ghost {
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+body.tv-mode .btn-sm {
+  padding: 7px 14px;
+  font-size: 13.5px;
+}
+
+body.tv-mode .modal-dialog {
+  width: min(1020px, 94vw);
+  max-height: 92vh;
+  padding: 26px 30px;
+}

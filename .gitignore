@@ -31,3 +31,12 @@ desktop/obj/
 desktop/publish/
 dist_release/
 *.zip
+*.apk
+android-tv/.gradle/
+android-tv/build/
+android-tv/app/build/
+android-tv/local.properties
+android-tv/release.jks
+android-tv/rust-jni/target/
+android-tv/app/src/main/jniLibs/
+android-tv/app/src/main/assets/ui/

@@ -1,6 +1,7 @@
 pub mod animeworld;
 pub mod cache;
 pub mod config;
+pub mod desktop_server;
 pub mod download;
 pub mod favorites;
 pub mod history;

@@ -156,19 +156,68 @@ function makeMediaCard(item, opts = {}) {
   return card;
 }
 
+function handlePlayResponse(data, prefix = 'Playing') {
+  const resumeMsg = data.resumed_from_seconds > 0
+    ? ` (resuming at ${formatTime(data.resumed_from_seconds)})`
+    : '';
+  if (
+    (data.playback_mode === 'android_tv' || data.playback_mode === 'android_external') &&
+    window.MovieBoxAndroid &&
+    typeof window.MovieBoxAndroid.playVideo === 'function'
+  ) {
+    window.MovieBoxAndroid.playVideo(JSON.stringify(data));
+    toast(`${prefix} in ${data.player}${resumeMsg}`, 'ok');
+    return;
+  }
+  toast(`${prefix} in ${data.player}${resumeMsg}`, 'ok');
+}
+
+window.movieboxOnPlayerClosed = function () {
+  if (state.view === 'discover') {
+    loadDiscover(false);
+  } else if (state.view === 'library') {
+    loadLibrary();
+  }
+};
+
 async function initHealth() {
   try {
     const data = await api('/api/health');
     state.health = data;
-    $('appVersion').textContent = `v${data.version}`;
+    if (data.platform === 'android') {
+      if (data.is_tv && typeof window.movieboxEnableTvMode === 'function') {
+        window.movieboxEnableTvMode();
+      }
+      $('appVersion').textContent = data.is_tv ? `v${data.version} · TV` : `v${data.version} · Android`;
+      const browseBtn = $('browseFolderBtn');
+      const openDirBtn = $('openDownloadDirBtn');
+      const dlOpenBtn = $('dlOpenFolderBtn');
+      if (browseBtn) browseBtn.classList.add('hidden');
+      if (openDirBtn) openDirBtn.classList.add('hidden');
+      if (dlOpenBtn) dlOpenBtn.classList.add('hidden');
+    } else {
+      $('appVersion').textContent = `v${data.version}`;
+    }
     const pill = $('playerStatusPill');
     const txt = $('playerStatusText');
+    pill.classList.remove('ready', 'warn');
     if (data.players && data.players.length > 0) {
       pill.classList.add('ready');
-      txt.textContent = `${data.players.map((p) => p.label).join(' / ')} Ready`;
+      txt.textContent = data.platform === 'android'
+        ? (data.is_tv ? 'TV Player Ready' : 'Android Player Ready')
+        : `${data.players.map((p) => p.label).join(' / ')} Ready`;
     } else {
       pill.classList.add('warn');
       txt.textContent = 'No mpv/VLC detected';
+    }
+    const playerSel = $('settingPlayer');
+    if (playerSel && Array.isArray(data.players) && data.players.length > 0) {
+      const currentVal = playerSel.value;
+      playerSel.innerHTML = `<option value="auto">Auto (Best Available)</option>` +
+        data.players.map((p) => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join('');
+      if (currentVal && playerSel.querySelector(`option[value="${currentVal}"]`)) {
+        playerSel.value = currentVal;
+      }
     }
   } catch (err) {
     toast(`Backend health error: ${err.message}`, 'err');
@@ -628,7 +677,7 @@ function renderDetailsModal() {
           subtitle_url: $('subtitleSelect').value || null,
         }),
       });
-      toast(`Playing custom link in ${res.player}`, 'ok');
+      handlePlayResponse(res, 'Playing custom link');
     } catch (err) {
       toast(err.message, 'err');
     }
@@ -865,10 +914,7 @@ async function playSelectedStream() {
           stream_label: s.label,
         }),
       });
-      const resumeMsg = data.resumed_from_seconds > 0
-        ? ` (resuming at ${formatTime(data.resumed_from_seconds)})`
-        : '';
-      toast(`Playing in ${data.player}${resumeMsg}`, 'ok');
+      handlePlayResponse(data);
     } catch (err) {
       toast(err.message, 'err');
     } finally {
@@ -900,10 +946,7 @@ async function playSelectedStream() {
         subtitle_url: $('subtitleSelect').value || null,
       }),
     });
-    const resumeMsg = data.resumed_from_seconds > 0
-      ? ` (resuming at ${formatTime(data.resumed_from_seconds)})`
-      : '';
-    toast(`Playing in ${data.player}${resumeMsg}`, 'ok');
+    handlePlayResponse(data);
   } catch (err) {
     toast(err.message, 'err');
   } finally {
@@ -1015,9 +1058,10 @@ async function loadDownloads() {
             <div class="dl-meta">${esc(statusLine)}</div>
           </div>
           <div class="btn-row">
+            ${job.status === 'completed' ? `<button class="btn-primary btn-sm" data-act="play">▶ Play</button>` : ''}
             ${job.status === 'downloading' ? `<button class="btn-secondary btn-sm" data-act="pause">Pause</button>` : ''}
             ${job.status === 'paused' || job.status === 'error' ? `<button class="btn-primary btn-sm" data-act="resume">Resume</button>` : ''}
-            <button class="btn-ghost btn-sm" data-act="open">Folder</button>
+            ${state.health?.platform === 'android' ? '' : `<button class="btn-ghost btn-sm" data-act="open">Folder</button>`}
             <button class="btn-ghost btn-sm" data-act="cancel">Remove</button>
           </div>
         </div>
@@ -1028,6 +1072,15 @@ async function loadDownloads() {
       card.querySelectorAll('[data-act]').forEach((b) => {
         b.onclick = async () => {
           const act = b.dataset.act;
+          if (act === 'play') {
+            try {
+              const res = await api('/api/downloads/play', { method: 'POST', body: JSON.stringify({ id: job.id }) });
+              handlePlayResponse(res, `Playing ${job.title}`);
+            } catch (err) {
+              toast(err.message, 'err');
+            }
+            return;
+          }
           if (act === 'open') {
             await api('/api/system/open-folder', { method: 'POST', body: JSON.stringify({ path: job.target_dir }) });
             return;
@@ -1218,8 +1271,11 @@ function renderTvView() {
     `;
     card.onclick = async () => {
       try {
-        const res = await api('/api/tv/play', { method: 'POST', body: JSON.stringify({ stream_url: ch.stream_url }) });
-        toast(`Playing ${ch.name} in ${res.player}`, 'ok');
+        const res = await api('/api/tv/play', {
+          method: 'POST',
+          body: JSON.stringify({ stream_url: ch.stream_url, title: ch.name }),
+        });
+        handlePlayResponse(res, `Playing ${ch.name}`);
       } catch (err) {
         toast(err.message, 'err');
       }
@@ -1309,7 +1365,7 @@ function renderCustomStreams() {
     card.querySelector('[data-cs-act="play"]').onclick = async () => {
       try {
         const res = await api('/api/custom-streams/play', { method: 'POST', body: JSON.stringify(s) });
-        toast(`Playing ${s.title} in ${res.player}`, 'ok');
+        handlePlayResponse(res, `Playing ${s.title}`);
       } catch (err) {
         toast(err.message, 'err');
       }
@@ -1432,6 +1488,10 @@ async function openSiteInApp(siteKey, query = '') {
   if (!cfg) return;
   const q = String(query || '').trim();
   const target = q ? cfg.search(q) : cfg.home;
+  if (window.MovieBoxAndroid && typeof window.MovieBoxAndroid.openSite === 'function') {
+    window.MovieBoxAndroid.openSite(target, cfg.label);
+    return;
+  }
   if (window.chrome?.webview) {
     window.chrome.webview.postMessage({ type: 'open_site', url: target });
     return;
@@ -1671,7 +1731,7 @@ function setupEvents() {
     if (!form.url) return toast('Enter a stream URL first', 'err');
     try {
       const res = await api('/api/custom-streams/play', { method: 'POST', body: JSON.stringify(form) });
-      toast(`Playing in ${res.player}`, 'ok');
+      handlePlayResponse(res);
     } catch (err) {
       toast(err.message, 'err');
     }
