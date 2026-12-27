@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MovieBox</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/icon.png" alt="MovieBox" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">MovieBox</span>
+          <span class="brand-version" id="appVersion">Desktop</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="discover">
+          <span class="nav-icon">◈</span>
+          <span>Discover</span>
+        </button>
+        <button class="nav-item" data-view="anime">
+          <span class="nav-icon">⛩</span>
+          <span>Anime</span>
+        </button>
+        <button class="nav-item" data-view="fullmovies">
+          <span class="nav-icon">🎞</span>
+          <span>Full Movies</span>
+        </button>
+        <button class="nav-item" id="navHdPlayBtn" data-action="hdplay4u">
+          <span class="nav-icon">🌐</span>
+          <span>HDPlay4u</span>
+        </button>
+        <button class="nav-item" id="navHelloAnimeBtn" data-action="helloanime">
+          <span class="nav-icon">🍥</span>
+          <span>HelloAnime</span>
+        </button>
+        <button class="nav-item" data-view="search">
+          <span class="nav-icon">⌕</span>
+          <span>Search</span>
+        </button>
+        <button class="nav-item" data-view="streams">
+          <span class="nav-icon">▶</span>
+          <span>Stream Links</span>
+        </button>
+        <button class="nav-item" data-view="tv">
+          <span class="nav-icon">▣</span>
+          <span>Live TV</span>
+        </button>
+        <button class="nav-item" data-view="downloads">
+          <span class="nav-icon">↓</span>
+          <span>Downloads</span>
+          <span class="nav-badge hidden" id="dlBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="library">
+          <span class="nav-icon">★</span>
+          <span>Library</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon">⚙</span>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="player-pill" id="playerStatusPill">
+          <span class="status-dot"></span>
+          <span id="playerStatusText">Detecting player...</span>
+        </div>
+        <div class="shortcut-hint">Press <kbd>/</kbd> to search · <kbd>Esc</kbd> back</div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="search-wrap">
+          <span class="search-glyph">⌕</span>
+          <input
+            type="text"
+            id="globalSearchInput"
+            placeholder="Search movies, series, anime, dramas..."
+            autocomplete="off"
+          />
+          <button id="searchClearBtn" class="icon-btn hidden" title="Clear">✕</button>
+          <button id="globalSearchBtn" class="btn-primary btn-sm">Search</button>
+          <div class="suggestions-box hidden" id="suggestionsBox"></div>
+        </div>
+
+        <div class="topbar-actions btn-row">
+          <button id="openHdPlayBtn" class="btn-secondary btn-sm" title="Watch on HDPlay4u right inside MovieBox">🌐 HDPlay4u</button>
+          <button id="openHelloAnimeBtn" class="btn-secondary btn-sm" title="Watch anime on HelloAnime right inside MovieBox">🍥 HelloAnime</button>
+          <button id="quickStreamBtn" class="btn-secondary btn-sm" title="Play or add a custom stream link">+ Stream URL</button>
+          <select id="providerSelect" class="select-pill" title="Active Provider">
+            <option value="moviebox">MovieBox</option>
+            <option value="fourkhdhub">4KHDHub</option>
+            <option value="dramachi">Dramachi</option>
+            <option value="bdix_circleftp">CircleFTP (BDIX)</option>
+            <option value="bdix_dhakaflix">DhakaFlix (BDIX)</option>
+            <option value="addons">Stremio Addons</option>
+          </select>
+        </div>
+      </header>
+
+      <main class="content-scroll" id="mainScroll">
+        <!-- DISCOVER VIEW -->
+        <section id="view-discover" class="view active">
+          <div id="heroBanner" class="hero-banner hidden"></div>
+
+          <div id="continueSection" class="shelf-section hidden">
+            <div class="section-header">
+              <h2>Continue Watching</h2>
+            </div>
+            <div id="continueRow" class="horizontal-row"></div>
+          </div>
+
+          <div class="section-header">
+            <h2>Browse Catalog</h2>
+            <div class="pill-group" id="presetPills">
+              <button class="pill active" data-preset="trending">Trending Now</button>
+              <button class="pill" data-preset="top_rated_all">Top Rated</button>
+              <button class="pill" data-preset="top_rated_recent">Recent Hits</button>
+              <button class="pill" data-preset="most_watched">Most Watched</button>
+            </div>
+          </div>
+          <div id="discoverGrid" class="poster-grid"></div>
+          <div class="load-more-wrap">
+            <button id="discoverLoadMore" class="btn-secondary hidden">Load More</button>
+          </div>
+        </section>
+
+        <!-- ANIME WORLD VIEW -->
+        <section id="view-anime" class="view">
+          <div class="section-header">
+            <div>
+              <h2>Anime World India</h2>
+              <div class="muted" style="margin:4px 0 0 0;">Watch &amp; download anime in Hindi, Tamil, Telugu, Bengali, Malayalam &amp; Kannada via WatchAnimeWorld</div>
+            </div>
+            <button id="animeRefreshBtn" class="btn-secondary btn-sm">Refresh</button>
+          </div>
+
+          <div class="tv-filter-bar">
+            <input type="text" id="animeSearchInput" placeholder="Search anime (e.g. Solo Leveling, Naruto, Doraemon, Jujutsu Kaisen)..." />
+            <button id="animeSearchBtn" class="btn-primary btn-sm">Search Anime</button>
+            <button id="animeSearchClearBtn" class="btn-ghost btn-sm hidden">Clear</button>
+          </div>
+
+          <div class="pill-group" id="animeCategoryPills" style="margin-bottom:18px;flex-wrap:wrap;">
+            <button class="pill active" data-cat="hindi">Hindi</button>
+            <button class="pill" data-cat="tamil">Tamil</button>
+            <button class="pill" data-cat="telugu">Telugu</button>
+            <button class="pill" data-cat="bengali">Bengali</button>
+            <button class="pill" data-cat="malayalam">Malayalam</button>
+            <button class="pill" data-cat="kannada">Kannada</button>
+            <button class="pill" data-cat="home">Home / Latest</button>
+            <button class="pill" data-cat="crunchyroll">Crunchyroll</button>
+            <button class="pill" data-cat="netflix">Netflix</button>
+          </div>
+
+          <div id="animeSectionsWrap"></div>
+          <div id="animeGrid" class="poster-grid"></div>
+          <div class="load-more-wrap">
+            <button id="animeLoadMore" class="btn-secondary hidden">Load More</button>
+          </div>
+        </section>
+
+        <!-- FULL MOVIES VIEW -->
+        <section id="view-fullmovies" class="view">
+          <div class="section-header">
+            <div>
+              <h2>Full Movies &amp; Web Series</h2>
+              <div class="muted" style="margin:4px 0 0 0;">Full 2–3 hour HD/4K Multi-Audio &amp; Hindi Dubbed movies via 4KHDHub (no 15-min preview limit)</div>
+            </div>
+            <button id="fmRefreshBtn" class="btn-secondary btn-sm">Refresh</button>
+          </div>
+
+          <div class="tv-filter-bar">
+            <input type="text" id="fmSearchInput" placeholder="Search full movies &amp; series (e.g. Doomsday Avengers, Inception, Dark)..." />
+            <button id="fmSearchBtn" class="btn-primary btn-sm">Search Full Movies</button>
+            <button id="fmSearchClearBtn" class="btn-ghost btn-sm hidden">Clear</button>
+          </div>
+
+          <div class="pill-group" id="fmCategoryPills" style="margin-bottom:18px;flex-wrap:wrap;">
+            <button class="pill active" data-cat="movies">All Movies</button>
+            <button class="pill" data-cat="hindi-movies">Hindi / Bollywood</button>
+            <button class="pill" data-cat="english-movies">Hollywood</button>
+            <button class="pill" data-cat="2160p-HDR">4K HDR</button>
+            <button class="pill" data-cat="hindi-series">Hindi Series</button>
+            <button class="pill" data-cat="series">All Series</button>
+            <button class="pill" data-cat="latest">Latest Releases</button>
+          </div>
+
+          <div id="fmGrid" class="poster-grid"></div>
+          <div class="load-more-wrap">
+            <button id="fmLoadMore" class="btn-secondary hidden">Load More</button>
+          </div>
+        </section>
+
+        <!-- SEARCH VIEW -->
+        <section id="view-search" class="view">
+          <div class="section-header">
+            <h2 id="searchHeading">Search Results</h2>
+            <div class="pill-group" id="searchProviderPills">
+              <button class="pill active" data-provider="moviebox">MovieBox</button>
+              <button class="pill" data-provider="fourkhdhub">4KHDHub</button>
+              <button class="pill" data-provider="dramachi">Dramachi</button>
+              <button class="pill" data-provider="bdix_circleftp">CircleFTP</button>
+              <button class="pill" data-provider="bdix_dhakaflix">DhakaFlix</button>
+              <button class="pill" data-provider="addons">Addons</button>
+              <button class="pill" data-provider="animeworld">AnimeWorld</button>
+            </div>
+          </div>
+          <div id="searchGrid" class="poster-grid"></div>
+          <div id="searchEmpty" class="empty-state">
+            <div class="empty-icon">⌕</div>
+            <h3>Search across providers</h3>
+            <p>Type a movie, series, or anime title in the search bar above and press Enter.</p>
+          </div>
+        </section>
+
+        <!-- CUSTOM STREAMS VIEW -->
+        <section id="view-streams" class="view">
+          <div class="section-header">
+            <h2>Custom Stream Links</h2>
+          </div>
+
+          <div class="panel-card stream-editor">
+            <h3 id="csFormHeading">Play, Add or Change Stream Link</h3>
+            <p class="muted">Paste any direct stream URL (.m3u8, .mp4, .mkv, .mpd, .ts) to play immediately, download, or save/update in your list.</p>
+            <div class="cs-form-grid">
+              <input type="text" id="csTitleInput" placeholder="Stream Title (e.g. Sports Live HD)" />
+              <input type="text" id="csCategoryInput" placeholder="Category (e.g. Movies, Sports, Music, Custom)" />
+            </div>
+            <div class="input-row" style="margin-top:10px;">
+              <input type="text" id="csUrlInput" placeholder="https://example.com/stream.m3u8 or .mp4" />
+            </div>
+            <div class="cs-form-grid cs-form-three" style="margin-top:10px;">
+              <input type="text" id="csSubInput" placeholder="Optional Subtitle URL (.srt / .vtt)" />
+              <input type="text" id="csRefererInput" placeholder="Optional Referer Header" />
+              <input type="text" id="csUaInput" placeholder="Optional User-Agent Header" />
+            </div>
+            <div class="btn-row" style="margin-top:12px;">
+              <button id="csPlayNowBtn" class="btn-primary btn-sm">▶ Play Now</button>
+              <button id="csSaveBtn" class="btn-secondary btn-sm">+ Save Stream Link</button>
+              <button id="csDownloadBtn" class="btn-ghost btn-sm">↓ Download</button>
+              <button id="csCancelEditBtn" class="btn-ghost btn-sm hidden">Cancel Edit</button>
+            </div>
+          </div>
+
+          <div class="tv-filter-bar">
+            <input type="text" id="csFilterInput" placeholder="Filter saved stream links..." />
+            <div id="csCategoryPills" class="pill-group"></div>
+          </div>
+
+          <div id="csList" class="downloads-list"></div>
+        </section>
+
+        <!-- LIVE TV VIEW -->
+        <section id="view-tv" class="view">
+          <div class="section-header">
+            <div>
+              <h2>Live TV &amp; IPTV</h2>
+              <div id="tvCountLabel" class="muted" style="margin:4px 0 0 0;"></div>
+            </div>
+            <button id="tvReloadBtn" class="btn-secondary btn-sm">Reload Playlists</button>
+          </div>
+
+          <div class="panel-card tv-manager">
+            <div class="input-row">
+              <input type="text" id="tvPlaylistInput" placeholder="Paste M3U / M3U8 playlist URL or local .m3u file path..." />
+              <button id="tvAddPlaylistBtn" class="btn-primary btn-sm">Add Playlist</button>
+            </div>
+            <div class="tv-presets-wrap">
+              <span class="muted" style="margin:0;white-space:nowrap;">Quick Playlists:</span>
+              <div id="tvPresetPills" class="pill-group"></div>
+            </div>
+            <div id="tvPlaylistTags" class="tag-list"></div>
+          </div>
+
+          <div class="tv-filter-bar">
+            <input type="text" id="tvFilterInput" placeholder="Filter channels by name or category..." />
+            <div id="tvCategoryPills" class="pill-group"></div>
+          </div>
+
+          <div id="tvChannelGrid" class="tv-grid"></div>
+          <div class="load-more-wrap">
+            <button id="tvLoadMoreBtn" class="btn-secondary hidden">Show More Channels</button>
+          </div>
+        </section>
+
+        <!-- DOWNLOADS VIEW -->
+        <section id="view-downloads" class="view">
+          <div class="section-header">
+            <h2>Downloads</h2>
+            <div class="btn-row">
+              <button id="dlOpenFolderBtn" class="btn-secondary btn-sm">Open Download Folder</button>
+              <button id="dlClearBtn" class="btn-ghost btn-sm">Clear Finished</button>
+            </div>
+          </div>
+          <div id="downloadsList" class="downloads-list"></div>
+        </section>
+
+        <!-- LIBRARY VIEW -->
+        <section id="view-library" class="view">
+          <div class="section-header">
+            <h2>Your Library</h2>
+            <div class="btn-row">
+              <div class="pill-group" id="libraryTabs">
+                <button class="pill active" data-tab="cw">Continue Watching</button>
+                <button class="pill" data-tab="history">Watch History</button>
+                <button class="pill" data-tab="favorites">Favorites</button>
+              </div>
+              <button id="clearHistoryBtn" class="btn-ghost btn-sm hidden">Clear History</button>
+            </div>
+          </div>
+          <div id="libraryGrid" class="poster-grid"></div>
+        </section>
+
+        <!-- SETTINGS VIEW -->
+        <section id="view-settings" class="view">
+          <div class="section-header">
+            <h2>Settings</h2>
+          </div>
+
+          <div class="settings-grid">
+            <div class="panel-card">
+              <h3>Playback &amp; Media Player</h3>
+              <p class="muted">Choose the local media player launched when streaming.</p>
+              <div class="form-row">
+                <label for="settingPlayer">Default Player</label>
+                <select id="settingPlayer">
+                  <option value="auto">Auto (Best Available)</option>
+                  <option value="mpv">MPV</option>
+                  <option value="vlc">VLC</option>
+                </select>
+              </div>
+              <div class="detected-badges" id="detectedToolsBadges"></div>
+            </div>
+
+            <div class="panel-card">
+              <h3>Downloads Storage</h3>
+              <p class="muted">Where downloaded movies, series, and subtitles are saved.</p>
+              <div class="input-row">
+                <input type="text" id="settingDownloadDir" placeholder="Default Downloads/MovieBox-TUI" />
+                <button id="browseFolderBtn" class="btn-secondary btn-sm">Browse</button>
+                <button id="openDownloadDirBtn" class="btn-ghost btn-sm">Open</button>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <h3>Providers &amp; Defaults</h3>
+              <div class="form-row">
+                <label for="settingDefaultProvider">Default Search Provider</label>
+                <select id="settingDefaultProvider">
+                  <option value="moviebox">MovieBox</option>
+                  <option value="fourkhdhub">4KHDHub</option>
+                  <option value="dramachi">Dramachi</option>
+                  <option value="bdix_circleftp">CircleFTP (BDIX)</option>
+                  <option value="bdix_dhakaflix">DhakaFlix (BDIX)</option>
+                  <option value="addons">Stremio Addons</option>
+                </select>
+              </div>
+              <div class="toggle-list">
+                <label class="toggle-item"><input type="checkbox" id="toggle4k" /> <span>4KHDHub</span></label>
+                <label class="toggle-item"><input type="checkbox" id="toggleDramachi" /> <span>Dramachi</span></label>
+                <label class="toggle-item"><input type="checkbox" id="toggleCircle" /> <span>CircleFTP (BDIX)</span></label>
+                <label class="toggle-item"><input type="checkbox" id="toggleDhaka" /> <span>DhakaFlix (BDIX)</span></label>
+                <label class="toggle-item"><input type="checkbox" id="toggleAddons" /> <span>Stremio Addons</span></label>
+              </div>
+              <div class="btn-row" style="margin-top: 14px;">
+                <button id="saveSettingsBtn" class="btn-primary btn-sm">Save Preferences</button>
+                <button id="clearCacheBtn" class="btn-ghost btn-sm">Clear Disk Cache</button>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <h3>Stremio Addons</h3>
+              <p class="muted">Install community Stremio manifest URLs for catalog &amp; HTTP streams.</p>
+              <div class="input-row">
+                <input type="text" id="addonUrlInput" placeholder="https://example.com/manifest.json" />
+                <button id="installAddonBtn" class="btn-primary btn-sm">Install</button>
+              </div>
+              <div id="addonsList" class="addons-list"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- DETAILS MODAL -->
+  <div id="detailsModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <button id="closeModalBtn" class="modal-close" title="Close (Esc)">✕</button>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
