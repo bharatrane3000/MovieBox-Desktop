@@ -20,11 +20,28 @@ android {
         applicationId = "com.moviebox.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.1.35"
+        versionCode = 36
+        versionName = "0.1.36"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions += "device"
+    productFlavors {
+        create("tv") {
+            dimension = "device"
+            buildConfigField("boolean", "FORCE_TV_MODE", "true")
+        }
+        create("phone") {
+            dimension = "device"
+            applicationIdSuffix = ".phone"
+            buildConfigField("boolean", "FORCE_TV_MODE", "false")
         }
     }
 

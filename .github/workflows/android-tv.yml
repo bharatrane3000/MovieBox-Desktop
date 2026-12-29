@@ -40,16 +40,20 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MultiCinema-Android-apk
-          path: dist_release/MultiCinema-Android.apk
+          name: MultiCinema-Android-APKs
+          path: |
+            dist_release/MultiCinema-AndroidTV.apk
+            dist_release/MultiCinema-Phone.apk
 
-      - name: Attach APK to Tag Release
+      - name: Attach APKs to Tag Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: MultiCinema ${{ github.ref_name }} (Android Phone & Android TV APK)
+          name: MultiCinema ${{ github.ref_name }} (Android TV + Phone APKs)
           body: |
-            Universal **MultiCinema** Android APK for Android Phones, Tablets, and Android TV.
-            - Renamed app & branding across Android, TV Banner, Web UI, and Windows Desktop to **MultiCinema**.
-            - Includes built-in ExoPlayer (single-tap OSD, double-tap seek, multi-audio & subtitles), D-Pad TV remote mode, Ad-Blocked HDPlay4u & HelloAnime, WatchAnimeWorld, 4KHDHub Full Movies, and Live TV.
-          files: dist_release/MultiCinema-Android.apk
+            Dedicated **MultiCinema** builds for both **Android TV** and **Android Phones**:
+            - **`MultiCinema-AndroidTV.apk`** — Dedicated Android TV / Google TV / Mi TV / Fire TV / Android Box build (10-foot TV UI, D-Pad spatial focus, Leanback TV banner, ExoPlayer with TV remote seek & audio/subtitle switching, and Ad-Blocked HDPlay4u & HelloAnime with virtual cursor).
+            - **`MultiCinema-Phone.apk`** — Mobile touch build (slide-out drawer, bottom nav bar, Android 15 cutout insets, single-tap player OSD, double-tap seek, rotation toggle, and pinch-zoom Ad-Blocked web viewer).
+          files: |
+            dist_release/MultiCinema-AndroidTV.apk
+            dist_release/MultiCinema-Phone.apk

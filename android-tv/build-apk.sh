@@ -68,11 +68,10 @@ fi
 
 cd "$ANDROID_DIR"
 GRADLE_BIN="${GRADLE_BIN:-gradle}"
-"$GRADLE_BIN" :app:assembleRelease --no-daemon
+"$GRADLE_BIN" :app:assembleTvRelease :app:assemblePhoneRelease --no-daemon
 
-APK_SRC="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"
-if [ ! -f "$APK_SRC" ]; then
-  APK_SRC="$ANDROID_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
-fi
-cp "$APK_SRC" "$OUT_DIR/MultiCinema-Android.apk"
-ls -lh "$OUT_DIR/MultiCinema-Android.apk"
+TV_APK_SRC="$ANDROID_DIR/app/build/outputs/apk/tv/release/app-tv-release.apk"
+PHONE_APK_SRC="$ANDROID_DIR/app/build/outputs/apk/phone/release/app-phone-release.apk"
+cp "$TV_APK_SRC" "$OUT_DIR/MultiCinema-AndroidTV.apk"
+cp "$PHONE_APK_SRC" "$OUT_DIR/MultiCinema-Phone.apk"
+ls -lh "$OUT_DIR/MultiCinema-AndroidTV.apk" "$OUT_DIR/MultiCinema-Phone.apk"

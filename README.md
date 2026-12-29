@@ -21,9 +21,11 @@ MultiCinema combines the [MovieBox-Tui](https://github.com/mesamirh/MovieBox-Tui
 
 ## Download & Run (Android Phone, Android TV & Windows)
 
-### Android Phone & Android TV (`.apk`)
-1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MultiCinema-Android.apk`** on your Android Phone, Tablet, Android TV, or Google TV.
-2. Install **`MultiCinema-Android.apk`** and open **MultiCinema** (responsive touch + bottom navigation bar on phones, 10-foot D-Pad TV remote mode on Android TV).
+### Android TV & Android Phone (`.apk`)
+1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and pick the APK for your device:
+   - **For Android TV / Google TV / Mi TV / Fire TV:** download **`MultiCinema-AndroidTV.apk`** (dedicated 10-foot TV layout, D-Pad spatial remote control, Leanback banner, ExoPlayer, and Ad-Blocked HDPlay4u/HelloAnime with virtual remote cursor).
+   - **For Android Phone / Tablet:** download **`MultiCinema-Phone.apk`** (responsive mobile drawer & bottom nav bar, double-tap seek ExoPlayer, and touch Ad-Blocked web viewer).
+2. Install the APK and open **MultiCinema**.
 3. Built-in **ExoPlayer** supports double-tap / `-10s` / `+10s` seek, screen rotation, audio track switching (Hindi/Tamil/Telugu/English), subtitles, plus Ad-Blocked **HDPlay4u** & **HelloAnime** with touch or TV remote cursor.
 
 ### Windows (`MovieBox.exe`)

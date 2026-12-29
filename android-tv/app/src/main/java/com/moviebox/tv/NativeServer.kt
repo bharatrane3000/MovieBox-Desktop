@@ -67,6 +67,9 @@ object NativeServer {
     }
 
     fun detectIsTv(context: Context): Boolean {
+        if (BuildConfig.FORCE_TV_MODE) {
+            return true
+        }
         val uiModeManager = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
         if (uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
             return true

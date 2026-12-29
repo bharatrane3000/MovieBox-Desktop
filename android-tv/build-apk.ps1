@@ -88,17 +88,20 @@ if (-not $env:MOVIEBOX_KEYSTORE -and -not (Test-Path $ReleaseKeystore)) {
 
 Push-Location $AndroidDir
 try {
-    Write-Output "Building Android TV APK with Gradle..."
-    & $GradleExe :app:assembleRelease --no-daemon
+    Write-Output "Building MultiCinema TV & Phone APKs with Gradle..."
+    & $GradleExe :app:assembleTvRelease :app:assemblePhoneRelease --no-daemon
     if ($LASTEXITCODE -ne 0) { throw "Gradle assembleRelease failed" }
 } finally {
     Pop-Location
 }
 
-$ApkSrc = Join-Path $AndroidDir "app\build\outputs\apk\release\app-release.apk"
-if (-not (Test-Path $ApkSrc)) {
-    throw "APK not found at $ApkSrc"
-}
-$ApkDest = Join-Path $OutDir "MultiCinema-Android.apk"
-Copy-Item -Force $ApkSrc $ApkDest
-Get-Item $ApkDest | Select-Object Name, Length, FullName
+$TvSrc = Join-Path $AndroidDir "app\build\outputs\apk\tv\release\app-tv-release.apk"
+$PhoneSrc = Join-Path $AndroidDir "app\build\outputs\apk\phone\release\app-phone-release.apk"
+if (-not (Test-Path $TvSrc)) { throw "TV APK not found at $TvSrc" }
+if (-not (Test-Path $PhoneSrc)) { throw "Phone APK not found at $PhoneSrc" }
+
+$TvDest = Join-Path $OutDir "MultiCinema-AndroidTV.apk"
+$PhoneDest = Join-Path $OutDir "MultiCinema-Phone.apk"
+Copy-Item -Force $TvSrc $TvDest
+Copy-Item -Force $PhoneSrc $PhoneDest
+Get-Item $TvDest, $PhoneDest | Select-Object Name, Length, FullName
