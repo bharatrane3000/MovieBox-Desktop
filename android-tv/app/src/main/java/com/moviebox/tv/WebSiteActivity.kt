@@ -177,7 +177,7 @@ class WebSiteActivity : AppCompatActivity() {
             }
         }
 
-        btnBackApp = mkBtn("← MovieBox", accent = true) { finish() }
+        btnBackApp = mkBtn("← MultiCinema", accent = true) { finish() }
         val btnBackPage = mkBtn("‹ Back") {
             if (webView.canGoBack()) webView.goBack()
         }

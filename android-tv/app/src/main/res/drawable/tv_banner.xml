@@ -16,13 +16,15 @@
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M62,72 L88,90 L62,108 Z" />
+    <!-- M -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M126,68 h16 l12,28 l12,-28 h16 v46 h-12 v-28 l-10,24 h-12 l-10,-24 v28 h-12 z" />
+        android:pathData="M126,64 h15 l13,30 l13,-30 h15 v50 h-12 v-30 l-10,24 h-12 l-10,-24 v30 h-12 z" />
+    <!-- C -->
     <path
         android:fillColor="#F43F5E"
-        android:pathData="M196,68 h14 v16 h24 v-16 h14 v46 h-14 v-18 h-24 v18 h-14 z" />
+        android:pathData="M236,64 h-26 q-14,0 -14,14 v22 q0,14 14,14 h26 v-12 h-24 q-4,0 -4,-4 v-18 q0,-4 4,-4 h24 z" />
     <path
         android:fillColor="#98A2B3"
-        android:pathData="M126,126 h145 v4 h-145 z" />
+        android:pathData="M126,124 h145 v4 h-145 z" />
 </vector>

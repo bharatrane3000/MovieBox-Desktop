@@ -87,7 +87,7 @@ class PlayerActivity : AppCompatActivity() {
         .build()
 
     private var streamUrl: String = ""
-    private var titleText: String = "MovieBox"
+    private var titleText: String = "MultiCinema"
     private var subtitleUrl: String = ""
     private var headersMap: MutableMap<String, String> = LinkedHashMap()
     private var resumeSeconds: Long = 0L
@@ -127,7 +127,7 @@ class PlayerActivity : AppCompatActivity() {
         hideSystemBars()
 
         streamUrl = intent.getStringExtra(EXTRA_STREAM_URL).orEmpty()
-        titleText = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "MovieBox" }
+        titleText = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "MultiCinema" }
         subtitleUrl = intent.getStringExtra(EXTRA_SUBTITLE_URL).orEmpty()
         resumeSeconds = intent.getLongExtra(EXTRA_RESUME_SECONDS, 0L).coerceAtLeast(0L)
         historyJson = intent.getStringExtra(EXTRA_HISTORY_JSON).orEmpty()
@@ -579,7 +579,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun openInExternalApp() {
         if (streamUrl.startsWith("file://", ignoreCase = true)) {
-            Toast.makeText(this, "Offline downloads use built-in MovieBox TV Player.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Offline downloads use built-in MultiCinema Player.", Toast.LENGTH_SHORT).show()
             return
         }
         val intent = Intent(Intent.ACTION_VIEW).apply {

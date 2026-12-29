@@ -1,29 +1,29 @@
 <div align="center">
 
-# MovieBox Desktop
+# MultiCinema
 
-**Windows Desktop App & TUI to discover, stream, and download movies, web series, anime, custom streams, and live TV.**
+**Android Phone, Android TV & Windows Desktop App to discover, stream, and download movies, web series, anime, custom streams, and live TV.**
 
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg?style=flat)](#license--attribution)
 
 </div>
 
-MovieBox Desktop combines the [MovieBox-Tui](https://github.com/mesamirh/MovieBox-Tui) Rust core with a dark-themed Windows Desktop UI (`WinForms + WebView2`), built-in media scrapers, an in-app Ad-Blocked web viewer, resumable HTTP range downloads, and external `VLC` / `mpv` playback.
+MultiCinema combines the [MovieBox-Tui](https://github.com/mesamirh/MovieBox-Tui) Rust core with an Android Phone & Android TV native shell (`Kotlin + Media3 ExoPlayer + Ad-Blocked WebView`), a dark-themed Windows Desktop UI (`WinForms + WebView2`), built-in media scrapers, resumable HTTP range downloads, and live IPTV playlists.
 
 ## Features
 
 - **Discover & Multi-Provider Search:** Browse trending/top-rated catalogs and search across MovieBox, 4KHDHub, Dramachi, BDIX, WatchAnimeWorld, and Stremio Addons.
 - **Full Movies (`4KHDHub`):** Dedicated **Full Movies** section with All Movies, Hindi / Bollywood, Hollywood, 4K HDR, Hindi Series, and Latest Releases categories plus `15m Preview` detection on preview-limited streams.
 - **Anime (`WatchAnimeWorld`):** Dedicated **Anime** tab featuring Hindi, Tamil, Telugu, Bengali, Malayalam, and Kannada catalogs, Crunchyroll/Netflix filters, Nekomux Multi-Audio HLS playback, and direct MP4 downloads.
-- **In-App Ad-Blocked Viewer (`HDPlay4u` & `HelloAnime`):** Open **HDPlay4u** and **HelloAnime** directly inside the MovieBox Desktop window with zero external browser needed, fullscreen toggle, and a native WebView2 ad/popunder/redirect blocker.
+- **In-App Ad-Blocked Viewer (`HDPlay4u` & `HelloAnime`):** Open **HDPlay4u** and **HelloAnime** directly inside MultiCinema with zero external browser needed, fullscreen toggle, and native ad/popunder/redirect blocking.
 - **Custom Stream Links & Live TV (IPTV):** Play, save, edit, and download direct `.m3u8` / `.mp4` / `.mkv` stream URLs and M3U IPTV playlists.
 - **Library & Resumable Downloads:** Track Continue Watching, Watch History, Favorites, and pause/resume parallel chunked downloads.
 
-## Download & Run (Android TV & Windows)
+## Download & Run (Android Phone, Android TV & Windows)
 
 ### Android Phone & Android TV (`.apk`)
-1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MovieBox-Android.apk`** on your Android Phone, Tablet, Android TV, or Google TV.
-2. Install **`MovieBox-Android.apk`** and open **MovieBox** (responsive touch + bottom navigation bar on phones, 10-foot D-Pad TV remote mode on Android TV).
+1. Go to [**Releases**](https://github.com/bharatrane3000/MovieBox-Desktop/releases/latest) and download **`MultiCinema-Android.apk`** on your Android Phone, Tablet, Android TV, or Google TV.
+2. Install **`MultiCinema-Android.apk`** and open **MultiCinema** (responsive touch + bottom navigation bar on phones, 10-foot D-Pad TV remote mode on Android TV).
 3. Built-in **ExoPlayer** supports double-tap / `-10s` / `+10s` seek, screen rotation, audio track switching (Hindi/Tamil/Telugu/English), subtitles, plus Ad-Blocked **HDPlay4u** & **HelloAnime** with touch or TV remote cursor.
 
 ### Windows (`MovieBox.exe`)

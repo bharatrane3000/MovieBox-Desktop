@@ -34,7 +34,7 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "MovieBox";
+        Text = "MultiCinema";
         Width = 1320;
         Height = 840;
         MinimumSize = new Size(960, 620);
@@ -54,7 +54,7 @@ public sealed class MainForm : Form
 
         _loadingLabel = new Label
         {
-            Text = "Starting MovieBox...",
+            Text = "Starting MultiCinema...",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter,
             Font = new Font("Segoe UI Variable", 14f, FontStyle.Regular),
@@ -99,7 +99,7 @@ public sealed class MainForm : Form
             Padding = new Padding(10, 6, 10, 6),
         };
 
-        var backToAppBtn = CreateToolbarButton("← Back to MovieBox", (_, _) => CloseInAppSite(), accent: true);
+        var backToAppBtn = CreateToolbarButton("← Back to MultiCinema", (_, _) => CloseInAppSite(), accent: true);
         var navBackBtn = CreateToolbarButton("‹", (_, _) => {
             var c = _siteWebView.CoreWebView2;
             if (_siteReady && c is not null && c.CanGoBack) c.GoBack();
@@ -395,7 +395,7 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             CloseInAppSite();
-            MessageBox.Show(this, $"Could not open in-app view:\n{ex.Message}", "MovieBox", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, $"Could not open in-app view:\n{ex.Message}", "MultiCinema", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -463,8 +463,8 @@ public sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            _loadingLabel.Text = $"Failed to start MovieBox:\n{ex.Message}";
-            MessageBox.Show(this, ex.Message, "MovieBox Startup Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _loadingLabel.Text = $"Failed to start MultiCinema:\n{ex.Message}";
+            MessageBox.Show(this, ex.Message, "MultiCinema Startup Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

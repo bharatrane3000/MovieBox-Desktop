@@ -40,16 +40,16 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MovieBox-Android-apk
-          path: dist_release/MovieBox-Android.apk
+          name: MultiCinema-Android-apk
+          path: dist_release/MultiCinema-Android.apk
 
       - name: Attach APK to Tag Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: MovieBox ${{ github.ref_name }} (Android Phone & Android TV APK)
+          name: MultiCinema ${{ github.ref_name }} (Android Phone & Android TV APK)
           body: |
-            Universal Android APK for Android Phones, Tablets, and Android TV.
-            - Fixed startup crash when launching on Android devices (`clean_old_cache_background` Tokio runtime initialization + JNI panic guard + safer WebView startup).
-            - Includes Windows link in Release `v0.1.32-android-tv`.
-          files: dist_release/MovieBox-Android.apk
+            Universal **MultiCinema** Android APK for Android Phones, Tablets, and Android TV.
+            - Renamed app & branding across Android, TV Banner, Web UI, and Windows Desktop to **MultiCinema**.
+            - Includes built-in ExoPlayer (single-tap OSD, double-tap seek, multi-audio & subtitles), D-Pad TV remote mode, Ad-Blocked HDPlay4u & HelloAnime, WatchAnimeWorld, 4KHDHub Full Movies, and Live TV.
+          files: dist_release/MultiCinema-Android.apk

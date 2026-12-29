@@ -59,7 +59,7 @@ object NativeServer {
                 throw IllegalStateException(res.removePrefix("ERR:"))
             }
             if (res.isBlank()) {
-                throw IllegalStateException("MovieBox engine returned an empty URL.")
+                throw IllegalStateException("MultiCinema engine returned an empty URL.")
             }
             serverBaseUrl = res
             return res

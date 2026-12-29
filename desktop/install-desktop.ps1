@@ -38,7 +38,9 @@ $UninstallScript = Join-Path $InstallDir "uninstall.ps1"
 Get-Process -Name 'MovieBox', 'moviebox-desktop-server' | Stop-Process -Force
 Start-Sleep -Milliseconds 400
 Remove-Item "`$env:USERPROFILE\Desktop\MovieBox.lnk" -Force
+Remove-Item "`$env:USERPROFILE\Desktop\MultiCinema.lnk" -Force
 Remove-Item "`$env:APPDATA\Microsoft\Windows\Start Menu\Programs\MovieBox.lnk" -Force
+Remove-Item "`$env:APPDATA\Microsoft\Windows\Start Menu\Programs\MultiCinema.lnk" -Force
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MovieBox' -Recurse -Force
 Remove-Item '$InstallDir' -Recurse -Force
 "@ | Set-Content -Path $UninstallScript -Encoding ASCII
@@ -48,9 +50,12 @@ $WshShell = New-Object -ComObject WScript.Shell
 $DesktopDir = [Environment]::GetFolderPath("Desktop")
 $StartMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 
+Remove-Item (Join-Path ([Environment]::GetFolderPath("Desktop")) "MovieBox.lnk") -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs") "MovieBox.lnk") -Force -ErrorAction SilentlyContinue
+
 foreach ($ShortcutPath in @(
-    (Join-Path $DesktopDir "MovieBox.lnk"),
-    (Join-Path $StartMenuDir "MovieBox.lnk")
+    (Join-Path $DesktopDir "MultiCinema.lnk"),
+    (Join-Path $StartMenuDir "MultiCinema.lnk")
 )) {
     $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
     $Shortcut.TargetPath = $TargetExe
@@ -58,16 +63,16 @@ foreach ($ShortcutPath in @(
     if (Test-Path $IconPath) {
         $Shortcut.IconLocation = "$IconPath,0"
     }
-    $Shortcut.Description = "MovieBox Desktop - Stream & Download Movies, TV Shows & Live TV"
+    $Shortcut.Description = "MultiCinema - Stream & Download Movies, Anime, Series & Live TV"
     $Shortcut.Save()
 }
 
 # Register in Windows Installed Apps (HKCU)
 $RegPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MovieBox"
 New-Item -Path $RegPath -Force | Out-Null
-Set-ItemProperty -Path $RegPath -Name "DisplayName" -Value "MovieBox Desktop"
-Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "0.1.31"
-Set-ItemProperty -Path $RegPath -Name "Publisher" -Value "MovieBox"
+Set-ItemProperty -Path $RegPath -Name "DisplayName" -Value "MultiCinema"
+Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "0.1.35"
+Set-ItemProperty -Path $RegPath -Name "Publisher" -Value "MultiCinema"
 Set-ItemProperty -Path $RegPath -Name "InstallLocation" -Value $InstallDir
 if (Test-Path $IconPath) {
     Set-ItemProperty -Path $RegPath -Name "DisplayIcon" -Value $IconPath
@@ -76,9 +81,9 @@ Set-ItemProperty -Path $RegPath -Name "NoModify" -Value 1 -Type DWord
 Set-ItemProperty -Path $RegPath -Name "NoRepair" -Value 1 -Type DWord
 Set-ItemProperty -Path $RegPath -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$UninstallScript`""
 
-Write-Host "Installed MovieBox Desktop to: $InstallDir"
-Write-Host "Desktop shortcut: $(Join-Path $DesktopDir 'MovieBox.lnk')"
-Write-Host "Start Menu shortcut: $(Join-Path $StartMenuDir 'MovieBox.lnk')"
+Write-Host "Installed MultiCinema Desktop to: $InstallDir"
+Write-Host "Desktop shortcut: $(Join-Path $DesktopDir 'MultiCinema.lnk')"
+Write-Host "Start Menu shortcut: $(Join-Path $StartMenuDir 'MultiCinema.lnk')"
 
 if ($Launch) {
     Start-Process -FilePath $TargetExe -WorkingDirectory $InstallDir

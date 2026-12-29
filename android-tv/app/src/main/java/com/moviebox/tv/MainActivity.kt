@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val titleView = TextView(this).apply {
-            text = if (isTvDevice) "MovieBox TV" else "MovieBox"
+            text = if (isTvDevice) "MultiCinema TV" else "MultiCinema"
             textSize = 28f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -123,7 +123,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 32, 0, 24)
         }
         splashStatus = TextView(this).apply {
-            text = "Starting MovieBox engine..."
+            text = "Starting MultiCinema..."
             textSize = 15f
             setTextColor(Color.parseColor("#98A2B3"))
             gravity = Gravity.CENTER
@@ -173,7 +173,7 @@ class MainActivity : AppCompatActivity() {
             finish()
         } else {
             lastBackPressMs = now
-            Toast.makeText(this, "Press Back again to exit MovieBox", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Press Back again to exit MultiCinema", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -193,7 +193,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     val msg = ex.message ?: ex.javaClass.simpleName
                     splashStatus.text = "Startup failed: $msg"
-                    Toast.makeText(this, "MovieBox startup error: $msg", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "MultiCinema startup error: $msg", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -229,7 +229,7 @@ class MainActivity : AppCompatActivity() {
                         Toast.makeText(this@MainActivity, "Missing stream URL", Toast.LENGTH_SHORT).show()
                         return@runOnUiThread
                     }
-                    val title = obj.optString("title", "MovieBox")
+                    val title = obj.optString("title", "MultiCinema")
                     val subtitleUrl = obj.optString("subtitle_url", "")
                     val headersArr = obj.optJSONArray("headers") ?: JSONArray()
 

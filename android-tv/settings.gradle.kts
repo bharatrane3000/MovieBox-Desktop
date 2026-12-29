@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MovieBoxTV"
+rootProject.name = "MultiCinema"
 include(":app")

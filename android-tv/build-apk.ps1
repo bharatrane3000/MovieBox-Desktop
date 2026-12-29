@@ -99,6 +99,6 @@ $ApkSrc = Join-Path $AndroidDir "app\build\outputs\apk\release\app-release.apk"
 if (-not (Test-Path $ApkSrc)) {
     throw "APK not found at $ApkSrc"
 }
-$ApkDest = Join-Path $OutDir "MovieBox-Android.apk"
+$ApkDest = Join-Path $OutDir "MultiCinema-Android.apk"
 Copy-Item -Force $ApkSrc $ApkDest
 Get-Item $ApkDest | Select-Object Name, Length, FullName

@@ -74,5 +74,5 @@ APK_SRC="$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk"
 if [ ! -f "$APK_SRC" ]; then
   APK_SRC="$ANDROID_DIR/app/build/outputs/apk/release/app-release-unsigned.apk"
 fi
-cp "$APK_SRC" "$OUT_DIR/MovieBox-Android.apk"
-ls -lh "$OUT_DIR/MovieBox-Android.apk"
+cp "$APK_SRC" "$OUT_DIR/MultiCinema-Android.apk"
+ls -lh "$OUT_DIR/MultiCinema-Android.apk"

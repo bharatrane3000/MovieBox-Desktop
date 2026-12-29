@@ -659,7 +659,7 @@ fn available_players_json() -> Vec<serde_json::Value> {
         return vec![
             serde_json::json!({
                 "key": "android_tv",
-                "label": "MovieBox TV Player (ExoPlayer)",
+                "label": "MultiCinema Player (ExoPlayer)",
             }),
             serde_json::json!({
                 "key": "android_external",
@@ -1441,7 +1441,7 @@ fn resolve_android_player_mode(requested: Option<&str>, cfg: &Config) -> (&'stat
     if matches!(raw, Some(p) if p.eq_ignore_ascii_case("android_external") || p.eq_ignore_ascii_case("android")) {
         ("android_external", "External Android Player")
     } else {
-        ("android_tv", "MovieBox TV Player")
+        ("android_tv", "MultiCinema Player")
     }
 }
 
