@@ -1,8 +1,11 @@
 package com.moviebox.tv
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
@@ -11,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -260,6 +264,13 @@ class WebSiteActivity : AppCompatActivity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             }
             webViewClient = object : WebViewClient() {
+                private var dnsDialogShownForLoad = false
+
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    dnsDialogShownForLoad = false
+                }
+
                 override fun shouldInterceptRequest(
                     view: WebView?,
                     request: WebResourceRequest?,
@@ -280,6 +291,38 @@ class WebSiteActivity : AppCompatActivity() {
                         return true
                     }
                     return false
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?,
+                ) {
+                    super.onReceivedError(view, request, error)
+                    val isHostLookup = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        error?.errorCode == ERROR_HOST_LOOKUP
+                    } else {
+                        false
+                    }
+                    if (request?.isForMainFrame == true &&
+                        isHostLookup &&
+                        !dnsDialogShownForLoad &&
+                        !isFinishing &&
+                        !isDestroyed
+                    ) {
+                        dnsDialogShownForLoad = true
+                        AlertDialog.Builder(this@WebSiteActivity)
+                            .setTitle("DNS Lookup Blocked")
+                            .setMessage(
+                                "Your mobile/Wi-Fi DNS blocked ${request.url?.host ?: siteLabel}.\n\n" +
+                                    "Fix for Embedded Sites:\n" +
+                                    "Open Android Settings -> Network -> Private DNS and set \"dns.google\".\n\n" +
+                                    "Note: MultiCinema's Movies, WatchAnimeWorld & HelloAnime tabs already use built-in DoH DNS."
+                            )
+                            .setPositiveButton("Retry") { _, _ -> view?.reload() }
+                            .setNegativeButton("Close", null)
+                            .show()
+                    }
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {

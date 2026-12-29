@@ -120,55 +120,338 @@ fn filter_public_addrs(name: &str, addrs: Vec<SocketAddr>) -> Vec<SocketAddr> {
         .collect()
 }
 
+const DNS_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(300);
+const DNS_CACHE_MAX_ENTRIES: usize = 512;
+const DOH_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+const DOH_QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+const OS_DNS_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(2200);
+
+const DOH_PRIMARY_ENDPOINTS: &[&str] = &[
+    "https://1.1.1.1/dns-query",
+    "https://8.8.8.8/resolve",
+];
+
+const DOH_SECONDARY_ENDPOINTS: &[&str] = &[
+    "https://1.0.0.1/dns-query",
+    "https://[2606:4700:4700::1111]/dns-query",
+    "https://[2001:4860:4860::8888]/resolve",
+];
+
+type DnsCacheMap =
+    std::collections::HashMap<String, (std::time::Instant, Vec<SocketAddr>)>;
+
+static DNS_CACHE: std::sync::LazyLock<std::sync::Mutex<DnsCacheMap>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+static DOH_CLIENT: std::sync::LazyLock<Option<reqwest::Client>> =
+    std::sync::LazyLock::new(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(DOH_CONNECT_TIMEOUT)
+            .timeout(DOH_QUERY_TIMEOUT)
+            .user_agent(APP_HTTP_USER_AGENT)
+            .build()
+            .ok()
+    });
+
+fn dns_cache_key(host: &str) -> String {
+    host.trim().trim_end_matches('.').to_ascii_lowercase()
+}
+
+fn cache_get_dns(host: &str) -> Option<Vec<SocketAddr>> {
+    let key = dns_cache_key(host);
+    let mut cache = DNS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let now = std::time::Instant::now();
+    if let Some((expires_at, addrs)) = cache.get(&key) {
+        if *expires_at > now && !addrs.is_empty() {
+            return Some(addrs.clone());
+        }
+    }
+    cache.remove(&key);
+    None
+}
+
+fn cache_put_dns(host: &str, addrs: &[SocketAddr]) {
+    if addrs.is_empty() {
+        return;
+    }
+    let key = dns_cache_key(host);
+    let mut cache = DNS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let now = std::time::Instant::now();
+    if cache.len() >= DNS_CACHE_MAX_ENTRIES {
+        cache.retain(|_, (expires_at, _)| *expires_at > now);
+        if cache.len() >= DNS_CACHE_MAX_ENTRIES {
+            cache.clear();
+        }
+    }
+    cache.insert(key, (now + DNS_CACHE_TTL, addrs.to_vec()));
+}
+
+fn is_valid_dns_query_host(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 253
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_'))
+}
+
+pub(crate) fn parse_doh_json_ips(body: &[u8]) -> Vec<std::net::IpAddr> {
+    let Ok(val) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return Vec::new();
+    };
+    if let Some(status) = val.get("Status").and_then(|s| s.as_u64())
+        && status != 0
+    {
+        return Vec::new();
+    }
+    let Some(answers) = val.get("Answer").and_then(|a| a.as_array()) else {
+        return Vec::new();
+    };
+    let mut ips = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for entry in answers {
+        let Some(rr_type) = entry.get("type").and_then(|t| t.as_u64()) else {
+            continue;
+        };
+        if rr_type != 1 && rr_type != 28 {
+            continue;
+        }
+        let Some(data) = entry.get("data").and_then(|d| d.as_str()) else {
+            continue;
+        };
+        if let Ok(ip) = data.trim().parse::<std::net::IpAddr>()
+            && seen.insert(ip)
+        {
+            ips.push(ip);
+        }
+    }
+    ips
+}
+
+async fn query_doh_endpoint(
+    client: &reqwest::Client,
+    base_url: &str,
+    host: &str,
+    record_type: &str,
+) -> Vec<std::net::IpAddr> {
+    let url = format!("{base_url}?name={host}&type={record_type}");
+    let Ok(resp) = client
+        .get(&url)
+        .header("Accept", "application/dns-json")
+        .send()
+        .await
+    else {
+        return Vec::new();
+    };
+    if !resp.status().is_success() {
+        return Vec::new();
+    }
+    let Ok(bytes) = read_capped(resp, 64 * 1024).await else {
+        return Vec::new();
+    };
+    parse_doh_json_ips(&bytes)
+}
+
+async fn query_doh_provider(
+    client: &reqwest::Client,
+    base_url: &str,
+    host: &str,
+) -> Vec<std::net::IpAddr> {
+    let (v4, v6) = futures::future::join(
+        query_doh_endpoint(client, base_url, host, "A"),
+        query_doh_endpoint(client, base_url, host, "AAAA"),
+    )
+    .await;
+    let mut merged = Vec::with_capacity(v4.len() + v6.len());
+    let mut seen = std::collections::HashSet::new();
+    for ip in v4.into_iter().chain(v6.into_iter()) {
+        if seen.insert(ip) {
+            merged.push(ip);
+        }
+    }
+    merged
+}
+
+async fn race_doh_providers(
+    client: &reqwest::Client,
+    endpoints: &[&str],
+    host: &str,
+    raw_host: &str,
+) -> (Vec<SocketAddr>, bool) {
+    let mut pending: Vec<_> = endpoints
+        .iter()
+        .map(|endpoint| Box::pin(query_doh_provider(client, endpoint, host)))
+        .collect();
+    let mut saw_non_public = false;
+    while !pending.is_empty() {
+        let (ips, _idx, rest) = futures::future::select_all(pending).await;
+        pending = rest;
+        if ips.is_empty() {
+            continue;
+        }
+        let raw: Vec<SocketAddr> = ips.into_iter().map(|ip| SocketAddr::new(ip, 0)).collect();
+        let filtered = filter_public_addrs(raw_host, raw);
+        if !filtered.is_empty() {
+            return (filtered, saw_non_public);
+        }
+        saw_non_public = true;
+    }
+    (Vec::new(), saw_non_public)
+}
+
+async fn resolve_via_doh(host: &str) -> (Vec<SocketAddr>, bool) {
+    let clean = host.trim().trim_end_matches('.');
+    if !is_valid_dns_query_host(clean) {
+        return (Vec::new(), false);
+    }
+    let Some(client) = DOH_CLIENT.as_ref() else {
+        return (Vec::new(), false);
+    };
+    let (primary, saw_a) = race_doh_providers(client, DOH_PRIMARY_ENDPOINTS, clean, host).await;
+    if !primary.is_empty() {
+        return (primary, saw_a);
+    }
+    let (secondary, saw_b) =
+        race_doh_providers(client, DOH_SECONDARY_ENDPOINTS, clean, host).await;
+    (secondary, saw_a || saw_b)
+}
+
+async fn resolve_via_os(host: &str) -> (Vec<SocketAddr>, bool) {
+    let clean = host.trim().trim_end_matches('.');
+    let Ok(Ok(iter)) =
+        tokio::time::timeout(OS_DNS_TIMEOUT, tokio::net::lookup_host((clean, 0))).await
+    else {
+        return (Vec::new(), false);
+    };
+    let mut seen = std::collections::HashSet::new();
+    let raw: Vec<SocketAddr> = iter
+        .map(|addr| SocketAddr::new(addr.ip(), 0))
+        .filter(|addr| seen.insert(addr.ip()))
+        .collect();
+    if raw.is_empty() {
+        return (Vec::new(), false);
+    }
+    let filtered = filter_public_addrs(host, raw);
+    let saw_non_public = filtered.is_empty();
+    (filtered, saw_non_public)
+}
+
+async fn resolve_via_hickory(resolver: &TokioResolver, host: &str) -> (Vec<SocketAddr>, bool) {
+    let Ok(lookup) = resolver.lookup_ip(host).await else {
+        return (Vec::new(), false);
+    };
+    let raw: Vec<SocketAddr> = lookup
+        .into_iter()
+        .map(|address| SocketAddr::new(address, 0))
+        .collect();
+    if raw.is_empty() {
+        return (Vec::new(), false);
+    }
+    let filtered = filter_public_addrs(host, raw);
+    let saw_non_public = filtered.is_empty();
+    (filtered, saw_non_public)
+}
+
+fn finish_resolved(
+    host: &str,
+    addrs: Vec<SocketAddr>,
+    saw_non_public: bool,
+) -> Result<Addrs, Box<dyn std::error::Error + Send + Sync>> {
+    if !addrs.is_empty() {
+        cache_put_dns(host, &addrs);
+        let boxed: Addrs = Box::new(addrs.into_iter());
+        return Ok(boxed);
+    }
+    if saw_non_public {
+        Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("{host} resolved only to non-public addresses"),
+        )))
+    } else {
+        Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("DNS lookup failed for {host}"),
+        )))
+    }
+}
+
 impl Resolve for FallbackResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let primary = Arc::clone(&GLOBAL_RESOLVER);
         let fallback = Arc::clone(&FALLBACK_RESOLVER);
         Box::pin(async move {
             let host = name.as_str().to_string();
-            let lookup_to_addrs = |lookup: hickory_resolver::lookup_ip::LookupIp| {
-                let addrs: Vec<SocketAddr> = lookup
-                    .into_iter()
-                    .map(|address| SocketAddr::new(address, 0))
-                    .collect();
-                filter_public_addrs(&host, addrs)
-            };
-            match primary.lookup_ip(&host).await {
-                Ok(lookup) => {
-                    let filtered = lookup_to_addrs(lookup);
-                    if !filtered.is_empty() {
-                        let addrs: Addrs = Box::new(filtered.into_iter());
-                        return Ok(addrs);
-                    }
-                    log::warn!(
-                        "primary DNS for {host} resolved only to non-public addresses; trying fallback DNS"
-                    );
+            let clean = host.trim().trim_end_matches('.');
+
+            if let Ok(ip) = clean.parse::<std::net::IpAddr>() {
+                let filtered = filter_public_addrs(&host, vec![SocketAddr::new(ip, 0)]);
+                if filtered.is_empty() {
+                    return finish_resolved(&host, Vec::new(), true);
                 }
-                Err(primary_err) => {
-                    log::debug!(
-                        "primary DNS lookup for {host} failed ({primary_err}); retrying with fallback public DNS"
-                    );
+                let boxed: Addrs = Box::new(filtered.into_iter());
+                return Ok(boxed);
+            }
+
+            if let Some(cached) = cache_get_dns(&host) {
+                let boxed: Addrs = Box::new(cached.into_iter());
+                return Ok(boxed);
+            }
+
+            let mut saw_non_public = false;
+
+            if name_allows_non_public(&host) {
+                let (os_addrs, os_np) = resolve_via_os(&host).await;
+                saw_non_public |= os_np;
+                if !os_addrs.is_empty() {
+                    return finish_resolved(&host, os_addrs, saw_non_public);
                 }
+                let (prim_addrs, prim_np) = resolve_via_hickory(&primary, &host).await;
+                saw_non_public |= prim_np;
+                return finish_resolved(&host, prim_addrs, saw_non_public);
             }
-            let lookup = fallback.lookup_ip(&host).await.map_err(
-                |fallback_err| -> Box<dyn std::error::Error + Send + Sync> {
-                    log::warn!("fallback DNS lookup for {host} also failed: {fallback_err}");
-                    Box::new(std::io::Error::new(
-                        std::io::ErrorKind::NotFound,
-                        format!("DNS lookup failed for {host}"),
-                    ))
-                },
-            )?;
-            let filtered = lookup_to_addrs(lookup);
-            if filtered.is_empty() {
-                return Err(Box::new(std::io::Error::new(
-                    std::io::ErrorKind::PermissionDenied,
-                    format!("{host} resolved only to non-public addresses"),
-                ))
-                    as Box<dyn std::error::Error + Send + Sync>);
+
+            if cfg!(target_os = "android") {
+                // On mobile data (e.g. Jio/Airtel/IPv6 LTE), ISP DNS frequently blocks
+                // streaming domains or drops raw UDP/TCP port 53. Try DoH over 443 first,
+                // then fall back to Android netd (lookup_host) and public UDP/TCP DNS.
+                let (doh_addrs, doh_np) = resolve_via_doh(&host).await;
+                saw_non_public |= doh_np;
+                if !doh_addrs.is_empty() {
+                    return finish_resolved(&host, doh_addrs, saw_non_public);
+                }
+
+                let (os_addrs, os_np) = resolve_via_os(&host).await;
+                saw_non_public |= os_np;
+                if !os_addrs.is_empty() {
+                    return finish_resolved(&host, os_addrs, saw_non_public);
+                }
+
+                let (fb_addrs, fb_np) = resolve_via_hickory(&fallback, &host).await;
+                saw_non_public |= fb_np;
+                return finish_resolved(&host, fb_addrs, saw_non_public);
             }
-            let addrs: Addrs = Box::new(filtered.into_iter());
-            Ok(addrs)
+
+            let (prim_addrs, prim_np) = resolve_via_hickory(&primary, &host).await;
+            saw_non_public |= prim_np;
+            if !prim_addrs.is_empty() {
+                return finish_resolved(&host, prim_addrs, saw_non_public);
+            }
+
+            let (fb_addrs, fb_np) = resolve_via_hickory(&fallback, &host).await;
+            saw_non_public |= fb_np;
+            if !fb_addrs.is_empty() {
+                return finish_resolved(&host, fb_addrs, saw_non_public);
+            }
+
+            let (os_addrs, os_np) = resolve_via_os(&host).await;
+            saw_non_public |= os_np;
+            if !os_addrs.is_empty() {
+                return finish_resolved(&host, os_addrs, saw_non_public);
+            }
+
+            let (doh_addrs, doh_np) = resolve_via_doh(&host).await;
+            saw_non_public |= doh_np;
+            finish_resolved(&host, doh_addrs, saw_non_public)
         })
     }
 }
@@ -460,5 +743,69 @@ mod tests {
 
         let resp = client.get(&url).send().await.unwrap();
         assert_eq!(read_capped(resp, 64).await.unwrap(), b"0123456789");
+    }
+
+    #[test]
+    fn parse_doh_json_ips_extracts_a_and_aaaa_ignoring_cname_and_duplicates() {
+        let payload = br#"{
+            "Status": 0,
+            "Answer": [
+                {"name": "example.com.", "type": 5, "TTL": 300, "data": "alias.example.com."},
+                {"name": "alias.example.com.", "type": 1, "TTL": 60, "data": "93.184.216.34"},
+                {"name": "alias.example.com.", "type": 1, "TTL": 60, "data": "93.184.216.34"},
+                {"name": "alias.example.com.", "type": 28, "TTL": 60, "data": "2606:2800:220:1:248:1893:25c8:1946"}
+            ]
+        }"#;
+        let ips = parse_doh_json_ips(payload);
+        assert_eq!(
+            ips,
+            vec![
+                "93.184.216.34".parse::<std::net::IpAddr>().unwrap(),
+                "2606:2800:220:1:248:1893:25c8:1946"
+                    .parse::<std::net::IpAddr>()
+                    .unwrap(),
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_doh_json_ips_ignores_nonzero_status() {
+        let payload = br#"{
+            "Status": 3,
+            "Answer": [
+                {"name": "blocked.example.", "type": 1, "TTL": 60, "data": "93.184.216.34"}
+            ]
+        }"#;
+        assert!(parse_doh_json_ips(payload).is_empty());
+        assert!(parse_doh_json_ips(b"not-json").is_empty());
+    }
+
+    #[test]
+    fn valid_dns_query_host_rejects_query_injection() {
+        assert!(is_valid_dns_query_host("api6.aoneroom.com"));
+        assert!(is_valid_dns_query_host("watchanimeworld.ro"));
+        assert!(!is_valid_dns_query_host(""));
+        assert!(!is_valid_dns_query_host("evil.com&type=TXT"));
+        assert!(!is_valid_dns_query_host("bad host"));
+    }
+
+    #[tokio::test]
+    async fn fallback_resolver_direct_ip_and_loopback_filtering() {
+        use reqwest::dns::Resolve;
+        use std::str::FromStr;
+
+        let resolver = FallbackResolver::new();
+        let pub_name = reqwest::dns::Name::from_str("93.184.216.34").unwrap();
+        let resolved: Vec<SocketAddr> = resolver.resolve(pub_name).await.unwrap().collect();
+        assert_eq!(
+            resolved,
+            vec![SocketAddr::new(
+                "93.184.216.34".parse::<std::net::IpAddr>().unwrap(),
+                0
+            )]
+        );
+
+        let link_local = reqwest::dns::Name::from_str("169.254.169.254").unwrap();
+        assert!(resolver.resolve(link_local).await.is_err());
     }
 }
