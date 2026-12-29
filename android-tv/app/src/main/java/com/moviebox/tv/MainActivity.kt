@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -92,6 +93,14 @@ class MainActivity : AppCompatActivity() {
                     splashContainer.visibility = View.GONE
                     webView.visibility = View.VISIBLE
                     webView.requestFocus()
+                }
+
+                @SuppressLint("NewApi")
+                override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                    serverUrl?.let { url ->
+                        view?.post { view.loadUrl(if (isTvDevice) "$url/?tv=1" else url) }
+                    }
+                    return true
                 }
             }
         }
@@ -180,10 +189,11 @@ class MainActivity : AppCompatActivity() {
                         webView.loadUrl(targetUrl)
                     }
                 }
-            } catch (ex: Exception) {
+            } catch (ex: Throwable) {
                 runOnUiThread {
-                    splashStatus.text = "Startup failed: ${ex.message}"
-                    Toast.makeText(this, "MovieBox startup error: ${ex.message}", Toast.LENGTH_LONG).show()
+                    val msg = ex.message ?: ex.javaClass.simpleName
+                    splashStatus.text = "Startup failed: $msg"
+                    Toast.makeText(this, "MovieBox startup error: $msg", Toast.LENGTH_LONG).show()
                 }
             }
         }

@@ -47,4 +47,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          name: MovieBox ${{ github.ref_name }} (Android Phone & Android TV APK)
+          body: |
+            Universal Android APK for Android Phones, Tablets, and Android TV.
+            - Fixed startup crash when launching on Android devices (`clean_old_cache_background` Tokio runtime initialization + JNI panic guard + safer WebView startup).
+            - Includes Windows link in Release `v0.1.32-android-tv`.
           files: dist_release/MovieBox-Android.apk

@@ -9,13 +9,22 @@ import android.os.Environment
 import java.io.File
 
 object NativeServer {
-    init {
-        System.loadLibrary("moviebox_android")
-    }
+    @Volatile
+    private var libraryLoaded = false
 
     @Volatile
     var serverBaseUrl: String? = null
         private set
+
+    private fun ensureLibraryLoaded() {
+        if (libraryLoaded) return
+        synchronized(this) {
+            if (!libraryLoaded) {
+                System.loadLibrary("moviebox_android")
+                libraryLoaded = true
+            }
+        }
+    }
 
     external fun startServer(
         uiDir: String,
@@ -30,6 +39,7 @@ object NativeServer {
         serverBaseUrl?.let { return it }
         synchronized(this) {
             serverBaseUrl?.let { return it }
+            ensureLibraryLoaded()
             val uiDir = syncUiAssets(context)
             val cfgDir = File(context.filesDir, "config").apply { mkdirs() }
             val dataDir = File(context.filesDir, "data").apply { mkdirs() }
@@ -47,6 +57,9 @@ object NativeServer {
             )
             if (res.startsWith("ERR:")) {
                 throw IllegalStateException(res.removePrefix("ERR:"))
+            }
+            if (res.isBlank()) {
+                throw IllegalStateException("MovieBox engine returned an empty URL.")
             }
             serverBaseUrl = res
             return res

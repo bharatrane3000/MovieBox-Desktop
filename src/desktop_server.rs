@@ -344,7 +344,6 @@ pub fn start_embedded_server_blocking(
 ) -> Result<String, String> {
     config::init_android_paths(android_paths);
     logging::init();
-    cache::clean_old_cache_background();
 
     let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
     std::thread::Builder::new()
@@ -361,6 +360,7 @@ pub fn start_embedded_server_blocking(
                 }
             };
             rt.block_on(async move {
+                cache::clean_old_cache_background();
                 match start_server("127.0.0.1", 0, Some(ui_dir)).await {
                     Ok((port, handle)) => {
                         let _ = tx.send(Ok(format!("http://127.0.0.1:{port}")));
@@ -3094,5 +3094,41 @@ fn api_open_url(req: &HttpRequest) -> HttpResponse {
             &serde_json::json!({ "ok": true, "url": parsed.as_str() }),
         ),
         Err(e) => HttpResponse::error(500, format!("Failed to open browser: {e}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    #[test]
+    fn test_start_embedded_server_blocking_runs_outside_tokio() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let ui_dir = dir.path().join("ui");
+        std::fs::create_dir_all(&ui_dir).expect("ui dir");
+        std::fs::write(ui_dir.join("index.html"), "<html>ok</html>").expect("index.html");
+
+        let paths = config::AndroidPaths {
+            config_dir: dir.path().join("config"),
+            data_dir: dir.path().join("data"),
+            cache_dir: dir.path().join("cache"),
+            download_dir: dir.path().join("downloads"),
+            is_tv: false,
+        };
+
+        let url = start_embedded_server_blocking(ui_dir, paths)
+            .expect("embedded server should start outside an existing tokio runtime");
+        assert!(url.starts_with("http://127.0.0.1:"));
+
+        let addr = url.trim_start_matches("http://");
+        let mut stream = std::net::TcpStream::connect(addr).expect("connect health endpoint");
+        stream
+            .write_all(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            .expect("write request");
+        let mut buf = String::new();
+        stream.read_to_string(&mut buf).expect("read response");
+        assert!(buf.contains("200 OK"), "unexpected response: {buf}");
+        assert!(buf.contains("\"ok\":true"), "missing ok=true in {buf}");
     }
 }

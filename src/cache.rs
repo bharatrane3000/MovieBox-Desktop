@@ -798,7 +798,13 @@ pub fn clear_all_cache() -> Result<(), String> {
 }
 
 pub fn clean_old_cache_background() {
-    tokio::task::spawn_blocking(sweep_cache_dir);
+    if tokio::runtime::Handle::try_current().is_ok() {
+        tokio::task::spawn_blocking(sweep_cache_dir);
+    } else {
+        let _ = std::thread::Builder::new()
+            .name("moviebox-cache-sweep".to_string())
+            .spawn(sweep_cache_dir);
+    }
 }
 
 fn sweep_cache_dir() {

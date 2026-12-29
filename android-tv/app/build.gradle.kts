@@ -20,8 +20,8 @@ android {
         applicationId = "com.moviebox.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 33
-        versionName = "0.1.33"
+        versionCode = 34
+        versionName = "0.1.34"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

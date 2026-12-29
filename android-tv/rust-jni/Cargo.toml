@@ -17,5 +17,5 @@ moviebox-tui = { path = "../.." }
 overflow-checks = true
 lto = "thin"
 codegen-units = 4
-panic = "abort"
+panic = "unwind"
 strip = true
