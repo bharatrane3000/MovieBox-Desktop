@@ -40,9 +40,9 @@ object MultiCinemaDns : Dns {
 
     // Uses literal DoH IPs with default Dns.SYSTEM so OkHttp never recurses into MultiCinemaDns.
     private val dohClient = OkHttpClient.Builder()
-        .connectTimeout(2500, TimeUnit.MILLISECONDS)
-        .readTimeout(3000, TimeUnit.MILLISECONDS)
-        .callTimeout(3500, TimeUnit.MILLISECONDS)
+        .connectTimeout(1500, TimeUnit.MILLISECONDS)
+        .readTimeout(2000, TimeUnit.MILLISECONDS)
+        .callTimeout(2500, TimeUnit.MILLISECONDS)
         .followRedirects(false)
         .build()
 

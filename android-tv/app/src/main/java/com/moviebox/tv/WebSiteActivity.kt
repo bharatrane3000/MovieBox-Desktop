@@ -31,7 +31,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.ByteArrayInputStream
+import java.util.concurrent.TimeUnit
 
 class WebSiteActivity : AppCompatActivity() {
 
@@ -130,6 +133,16 @@ class WebSiteActivity : AppCompatActivity() {
     private var blockedCount: Int = 0
     private var cursorMode: Boolean = true
     private var toolbarFocused: Boolean = false
+    private var defaultWebUa: String = ""
+    private val siteHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(MultiCinemaDns)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -262,6 +275,7 @@ class WebSiteActivity : AppCompatActivity() {
                 setSupportMultipleWindows(false)
                 javaScriptCanOpenWindowsAutomatically = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                defaultWebUa = userAgentString ?: ""
             }
             webViewClient = object : WebViewClient() {
                 private var dnsDialogShownForLoad = false
@@ -279,6 +293,9 @@ class WebSiteActivity : AppCompatActivity() {
                     if (shouldBlockSiteResource(uri, request)) {
                         incrementBlocked()
                         return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    }
+                    if (shouldProxySubRequest(uri, request)) {
+                        proxyThroughDoH(uri, request)?.let { return it }
                     }
                     return super.shouldInterceptRequest(view, request)
                 }
@@ -455,13 +472,33 @@ class WebSiteActivity : AppCompatActivity() {
         }
     }
 
+    private fun findHeaderIgnoreCase(headers: Map<String, String>?, name: String): String? {
+        if (headers == null) return null
+        return headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+    }
+
     private fun shouldBlockSiteResource(uri: Uri, request: WebResourceRequest): Boolean {
         val host = uri.host ?: return false
         if (hostMatchesAny(host, AD_HOST_SUFFIXES)) return true
 
         val pathLower = (uri.path ?: "").lowercase()
-        val accept = request.requestHeaders["Accept"]?.lowercase() ?: ""
-        val isScript = pathLower.endsWith(".js") || pathLower.contains(".js?") || accept.contains("javascript")
+        val accept = findHeaderIgnoreCase(request.requestHeaders, "Accept")?.lowercase() ?: ""
+        val secFetchDest = findHeaderIgnoreCase(request.requestHeaders, "Sec-Fetch-Dest")?.lowercase() ?: ""
+        val isLikelyMedia = pathLower.contains(".m3u8") ||
+            pathLower.contains("/range/") ||
+            pathLower.endsWith(".ts") ||
+            pathLower.endsWith(".m4s") ||
+            pathLower.endsWith(".mp4") ||
+            pathLower.endsWith(".vtt")
+        val isScript = if (secFetchDest.isNotEmpty()) {
+            secFetchDest == "script"
+        } else {
+            !isLikelyMedia && (
+                pathLower.endsWith(".js") ||
+                    pathLower.contains(".js?") ||
+                    accept.contains("javascript")
+            )
+        }
 
         if (hostMatchesSuffix(host, "cloudfront.net") &&
             (uri.toString().contains("lzcod=", ignoreCase = true) || isScript)
@@ -479,6 +516,181 @@ class WebSiteActivity : AppCompatActivity() {
         }
 
         return false
+    }
+
+    private fun shouldProxySubRequest(uri: Uri, request: WebResourceRequest): Boolean {
+        if (request.isForMainFrame) return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (host == "localhost" || host == "127.0.0.1") return false
+        if (hostMatchesSuffix(host, "fonts.googleapis.com") ||
+            hostMatchesSuffix(host, "fonts.gstatic.com") ||
+            hostMatchesSuffix(host, "youtube-nocookie.com") ||
+            hostMatchesSuffix(host, "youtube.com") ||
+            hostMatchesAny(host, ALLOWED_SCRIPT_HOSTS)
+        ) {
+            return false
+        }
+        val pathLower = (uri.path ?: "").lowercase()
+        val isStreamOrApi = pathLower.contains(".m3u8") ||
+            pathLower.contains("/range/") ||
+            pathLower.endsWith(".ts") ||
+            pathLower.endsWith(".m4s") ||
+            pathLower.endsWith(".mp4") ||
+            pathLower.endsWith(".vtt") ||
+            pathLower.endsWith(".key") ||
+            pathLower.startsWith("/api/")
+        return isStreamOrApi || !hostMatchesAny(host, ALLOWED_TOP_LEVEL_HOSTS)
+    }
+
+    private fun proxyThroughDoH(uri: Uri, request: WebResourceRequest): WebResourceResponse? {
+        val method = request.method ?: "GET"
+        val reqOrigin = findHeaderIgnoreCase(request.requestHeaders, "Origin")
+        if (method.equals("OPTIONS", ignoreCase = true)) {
+            val reqHeaders = findHeaderIgnoreCase(
+                request.requestHeaders,
+                "Access-Control-Request-Headers"
+            ) ?: "Range, Origin, Accept, Content-Type"
+            val corsHeaders = LinkedHashMap<String, String>().apply {
+                put("Access-Control-Allow-Origin", reqOrigin ?: "*")
+                put("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+                put("Access-Control-Allow-Headers", reqHeaders)
+                put("Access-Control-Max-Age", "86400")
+                put("Vary", "Origin")
+            }
+            return WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                200,
+                "OK",
+                corsHeaders,
+                ByteArrayInputStream(ByteArray(0))
+            )
+        }
+        if (!method.equals("GET", ignoreCase = true) && !method.equals("HEAD", ignoreCase = true)) {
+            return null
+        }
+
+        var resp: okhttp3.Response? = null
+        return try {
+            val builder = Request.Builder().url(uri.toString())
+            if (method.equals("HEAD", ignoreCase = true)) {
+                builder.head()
+            } else {
+                builder.get()
+            }
+            for (headerName in listOf("Accept", "Range", "Origin", "Referer", "If-Range")) {
+                findHeaderIgnoreCase(request.requestHeaders, headerName)?.let { value ->
+                    builder.header(headerName, value)
+                }
+            }
+            val ua = findHeaderIgnoreCase(request.requestHeaders, "User-Agent")
+                ?: defaultWebUa.takeIf { it.isNotBlank() }
+            if (!ua.isNullOrBlank()) {
+                builder.header("User-Agent", ua)
+            }
+
+            resp = siteHttpClient.newCall(builder.build()).execute()
+            val status = resp.code
+            if (status !in 100..599 || status == 204 || status == 304) {
+                resp.close()
+                return null
+            }
+
+            val (mime, encoding) = inferMimeAndEncoding(resp.header("Content-Type"), uri.path)
+            val hadContentEncoding = !resp.header("Content-Encoding").isNullOrBlank()
+            val respHeaders = LinkedHashMap<String, String>()
+            var hasAcao = false
+            var hasExpose = false
+            for ((name, value) in resp.headers) {
+                val lower = name.lowercase()
+                if (lower == "transfer-encoding" ||
+                    lower == "connection" ||
+                    lower == "keep-alive" ||
+                    lower == "content-encoding" ||
+                    lower == "set-cookie" ||
+                    (hadContentEncoding && lower == "content-length")
+                ) {
+                    continue
+                }
+                if (lower == "access-control-allow-origin") hasAcao = true
+                if (lower == "access-control-expose-headers") hasExpose = true
+                respHeaders[name] = value
+            }
+            if (reqOrigin != null && status in 200..299) {
+                if (!hasAcao) {
+                    respHeaders["Access-Control-Allow-Origin"] = reqOrigin
+                }
+                if (!hasExpose) {
+                    respHeaders["Access-Control-Expose-Headers"] =
+                        "Content-Length, Content-Range, Accept-Ranges"
+                }
+            }
+
+            val reason = resp.message.ifBlank { httpReasonPhrase(status) }
+            val stream = resp.body?.byteStream() ?: ByteArrayInputStream(ByteArray(0))
+            WebResourceResponse(mime, encoding, status, reason, respHeaders, stream)
+        } catch (_: Exception) {
+            try {
+                resp?.close()
+            } catch (_: Exception) {
+            }
+            null
+        }
+    }
+
+    private fun inferMimeAndEncoding(contentTypeHeader: String?, path: String?): Pair<String, String?> {
+        var mime = ""
+        var charset: String? = null
+        if (!contentTypeHeader.isNullOrBlank()) {
+            val parts = contentTypeHeader.split(';')
+            mime = parts.firstOrNull()?.trim()?.lowercase() ?: ""
+            for (part in parts.drop(1)) {
+                val trimmed = part.trim()
+                if (trimmed.startsWith("charset=", ignoreCase = true)) {
+                    charset = trimmed.substringAfter('=').trim().trim('"').ifEmpty { null }
+                }
+            }
+        }
+        val pathLower = (path ?: "").lowercase()
+        if (mime.isEmpty() || mime == "application/octet-stream") {
+            mime = when {
+                pathLower.contains(".m3u8") -> "application/vnd.apple.mpegurl"
+                pathLower.endsWith(".vtt") -> "text/vtt"
+                pathLower.endsWith(".ts") -> "video/mp2t"
+                pathLower.endsWith(".m4s") || pathLower.endsWith(".mp4") -> "video/mp4"
+                pathLower.endsWith(".jpg") || pathLower.endsWith(".jpeg") -> "image/jpeg"
+                pathLower.endsWith(".png") -> "image/png"
+                pathLower.endsWith(".webp") -> "image/webp"
+                pathLower.endsWith(".json") -> "application/json"
+                else -> mime.ifEmpty { "application/octet-stream" }
+            }
+        }
+        val isBinary = mime.startsWith("video/") ||
+            mime.startsWith("audio/") ||
+            mime.startsWith("image/") ||
+            mime == "application/octet-stream"
+        val encoding = if (isBinary) null else (charset ?: "utf-8")
+        return Pair(mime, encoding)
+    }
+
+    private fun httpReasonPhrase(code: Int): String = when (code) {
+        200 -> "OK"
+        206 -> "Partial Content"
+        301 -> "Moved Permanently"
+        302 -> "Found"
+        307 -> "Temporary Redirect"
+        308 -> "Permanent Redirect"
+        400 -> "Bad Request"
+        401 -> "Unauthorized"
+        403 -> "Forbidden"
+        404 -> "Not Found"
+        416 -> "Range Not Satisfiable"
+        429 -> "Too Many Requests"
+        500 -> "Internal Server Error"
+        502 -> "Bad Gateway"
+        503 -> "Service Unavailable"
+        else -> "HTTP $code"
     }
 
     private fun injectTapAtCursor() {
